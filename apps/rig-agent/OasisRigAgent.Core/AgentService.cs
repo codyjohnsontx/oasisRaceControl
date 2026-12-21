@@ -839,8 +839,8 @@ public sealed class AgentService : IAsyncDisposable
         }
     }
 
-    /// <summary>What <see cref="RunBackend"/> got: whether the backend answered,
-    /// and its answer when it did.</summary>
+    /// <summary>What <see cref="RunBackend"/> got: whether the call succeeded,
+    /// and the backend's answer when it did.</summary>
     private readonly record struct BackendCall<T>(bool Ok, T Value);
 
     private async Task RunLoop(TimeSpan interval, Func<CancellationToken, Task> tick, bool runImmediately)
