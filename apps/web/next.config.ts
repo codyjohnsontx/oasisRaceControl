@@ -22,6 +22,9 @@ import type { NextConfig } from "next";
  */
 const nextConfig: NextConfig = {
   output: process.env.NEXT_OUTPUT_STANDALONE === "1" ? "standalone" : undefined,
+  // Off on purpose: with it on, `next dev` appends an upgrade-reminder block
+  // to the tracked AGENTS.md and an agent-run `next build` stops once on a new
+  // advisory. Upgrades stay a reviewed change, not a prompt to an agent.
   experimental: { agentUpgrade: false },
 };
 
