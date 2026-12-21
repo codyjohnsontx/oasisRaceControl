@@ -10,7 +10,7 @@ import type { NextConfig } from "next";
  * that have nothing to do with containers:
  *
  * - `next start` prints `"next start" does not work with "output: standalone"`
- *   (Next 16.2.10 still serves, but it is unsupported and may stop). AGENTS.md
+ *   (Next 16.5.3 still serves, but it is unsupported and may stop). AGENTS.md
  *   documents `npm run build && npm run start` as the only way to verify /tv's
  *   failure behaviour, because dev-mode HMR force-reloads the page instead.
  * - Vercel builds its own output format. It is not this repo's job to find out
@@ -22,6 +22,10 @@ import type { NextConfig } from "next";
  */
 const nextConfig: NextConfig = {
   output: process.env.NEXT_OUTPUT_STANDALONE === "1" ? "standalone" : undefined,
+  // Off on purpose: with it on, `next dev` appends an upgrade-reminder block
+  // to the tracked AGENTS.md and an agent-run `next build` stops once on a new
+  // advisory. Upgrades stay a reviewed change, not a prompt to an agent.
+  experimental: { agentUpgrade: false },
 };
 
 export default nextConfig;
