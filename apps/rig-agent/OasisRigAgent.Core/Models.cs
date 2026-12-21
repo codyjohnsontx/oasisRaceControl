@@ -115,10 +115,16 @@ public enum SwitchDriverResult
     /// arrive as unclaimed rather than under the departed driver's name.</summary>
     EndedPendingSync,
 
-    /// <summary>The backend could not be reached and nothing durable was
-    /// recorded to tell it later - either this agent has no stint to name, or
-    /// the outbox write failed. The seat is empty here and laps arrive
+    /// <summary>The backend could not be reached and the outbox write failed.
+    /// A retry runs in memory for as long as this agent does, but a restart
+    /// before the link returns loses it. The seat is empty here and laps arrive
     /// unclaimed, but nothing guarantees the stint the backend still holds open
     /// will ever be closed, so it has to be cleared from the staff screen.</summary>
     EndedNotQueued,
+
+    /// <summary>The backend could not be reached and this agent had no stint to
+    /// name, so nothing was queued and nothing will be retried. The seat is
+    /// empty here and laps arrive unclaimed; any stint the backend holds open
+    /// on this rig has to be cleared from the staff screen.</summary>
+    EndedNoStintToName,
 }

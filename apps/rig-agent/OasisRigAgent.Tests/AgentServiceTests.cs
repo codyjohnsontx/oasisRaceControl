@@ -849,7 +849,7 @@ public sealed class AgentServiceTests : IDisposable
         AgentStatus? latest = null;
         agent.StatusChanged += s => latest = s;
 
-        Assert.Equal(SwitchDriverResult.EndedNotQueued, await agent.SwitchDriverAsync());
+        Assert.Equal(SwitchDriverResult.EndedNoStintToName, await agent.SwitchDriverAsync());
 
         // The display must agree with what the driver was told: nothing is
         // waiting to be delivered, on this run or after a reboot. Not even the

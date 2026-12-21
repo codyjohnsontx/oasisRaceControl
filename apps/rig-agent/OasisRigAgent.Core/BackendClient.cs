@@ -80,7 +80,11 @@ public sealed class BackendClient
     /// it refused as invalid input, named individually, which the caller must
     /// stop sending.
     ///
-    /// Only a call that could not reach a backend at all still throws.</summary>
+    /// Only a 4xx that names the events it refuses comes back as an outcome.
+    /// Everything else that is not a success still throws, exactly as an
+    /// unreachable backend does: a call that never got an answer, a 5xx, and a
+    /// 4xx that names no event (a rotated token's 401, a 429, a proxy's error
+    /// page) - so every lap in the batch stays queued and is retried.</summary>
     public async Task<SendLapsOutcome> SendLapsAsync(IReadOnlyList<QueuedEvent> events, CancellationToken ct)
     {
         var array = new JsonArray();

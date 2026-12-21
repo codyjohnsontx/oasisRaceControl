@@ -266,6 +266,7 @@ public sealed class AgentService : IAsyncDisposable
     {
         string? ending;
         bool owedToBackend;
+        bool nothingToName;
         lock (_stampLock)
         {
             ending = _assignment?.Id;
@@ -314,20 +315,23 @@ public sealed class AgentService : IAsyncDisposable
             // names no stint still reports the truth about the one already
             // outstanding.
             owedToBackend = _pendingCheckout is not null && _pendingCheckoutIsDurable;
+            // Nothing outstanding at all, durable or not: this press named no
+            // stint and no earlier one is still waiting. Anything else that is
+            // not owed is a sign-out whose durable write failed.
+            nothingToName = _pendingCheckout is null;
         }
         PublishStatus();
 
-        // Ok distinguishes "the backend answered" from "the call failed", which
-        // a bare bool cannot: the backend legitimately answers false when it had
-        // nothing open to close, and that needs no retry.
-        var result = await RunBackend(async ct => (Ok: true, Ended: await _client.CheckoutAsync(ending, ct)));
+        // The backend legitimately answers false when it had nothing open to
+        // close, and that needs no retry - only a failed call does.
+        var result = await RunBackend(ct => _client.CheckoutAsync(ending, ct));
         if (!result.Ok)
-            return owedToBackend
-                ? SwitchDriverResult.EndedPendingSync
+            return owedToBackend ? SwitchDriverResult.EndedPendingSync
+                : nothingToName ? SwitchDriverResult.EndedNoStintToName
                 : SwitchDriverResult.EndedNotQueued;
 
         if (ending is not null) ClearPendingCheckout(ending);
-        return result.Ended ? SwitchDriverResult.Ended : SwitchDriverResult.NoActiveSession;
+        return result.Value ? SwitchDriverResult.Ended : SwitchDriverResult.NoActiveSession;
     }
 
     /// <summary>Walk-up mode: put the driver this rig just checked in into the
@@ -393,7 +397,7 @@ public sealed class AgentService : IAsyncDisposable
     /// an <see cref="UnknownStint"/> checkout owes, so one is settled by it.</summary>
     public async Task<bool> EmptySeatAsync()
     {
-        var result = await RunBackend(async ct => (Ok: true, Ended: await _client.CheckoutAsync(null, ct)));
+        var result = await RunBackend(ct => _client.CheckoutAsync(null, ct));
         if (result.Ok && _pendingCheckout == UnknownStint) ClearPendingCheckout(UnknownStint);
         return result.Ok;
     }
@@ -659,9 +663,9 @@ public sealed class AgentService : IAsyncDisposable
         // Read before the request goes out, compared after it comes back.
         var generation = Volatile.Read(ref _assignmentGeneration);
 
-        var poll = await RunBackend(async token => (Ok: true, Poll: await _client.GetAssignmentAsync(token)));
+        var poll = await RunBackend(token => _client.GetAssignmentAsync(token));
         if (!poll.Ok) return;
-        var assignment = poll.Poll!.Assignment;
+        var assignment = poll.Value.Assignment;
 
         // A stint this agent has already ended is over, however open the backend
         // still believes it to be - it believes that only because it has not
@@ -694,7 +698,7 @@ public sealed class AgentService : IAsyncDisposable
             {
                 // The offset comes from this same response, so the comparison
                 // inside runs in server time even on a rig whose clock drifts.
-                _queue.ResolveUnresolved(assignment, poll.Poll.ServerClockOffset);
+                _queue.ResolveUnresolved(assignment, poll.Value.ServerClockOffset);
                 _hasPolled = true;
             }
             _assignment = assignment;
@@ -727,7 +731,7 @@ public sealed class AgentService : IAsyncDisposable
 
         // An unknown stint has no id to name, so it is the one checkout that
         // goes out unqualified (see UnknownStint for why that is safe here).
-        var result = await RunBackend(async ct => (Ok: true, Ended: await _client.CheckoutAsync(pending == UnknownStint ? null : pending, ct)));
+        var result = await RunBackend(ct => _client.CheckoutAsync(pending == UnknownStint ? null : pending, ct));
         if (result.Ok) ClearPendingCheckout(pending);
         return result.Ok;
     }
@@ -769,10 +773,11 @@ public sealed class AgentService : IAsyncDisposable
         var batch = _queue.PendingBatch(FlushBatchSize);
         if (batch.Count == 0) return;
 
-        // Null means the backend could not be reached at all, which is the one
-        // case where re-sending this exact batch is the right thing to do.
-        var outcome = await RunBackend(token => _client.SendLapsAsync(batch, token));
-        if (outcome is null) return;
+        // A failed call means the backend could not be reached at all, which is
+        // the one case where re-sending this exact batch is the right thing to do.
+        var sent = await RunBackend(token => _client.SendLapsAsync(batch, token));
+        if (!sent.Ok) return;
+        var outcome = sent.Value;
 
         if (outcome.Rejected.Count > 0) Quarantine(outcome.Rejected);
         if (outcome.Settled.Count > 0)
@@ -808,15 +813,18 @@ public sealed class AgentService : IAsyncDisposable
     }
 
     /// <summary>Runs a backend call, flipping connection state on success/failure.
-    /// Returns default(T) if the call throws (offline) — callers must treat that
-    /// as "no update".</summary>
-    private async Task<T?> RunBackend<T>(Func<CancellationToken, Task<T>> call)
+    /// Ok is false if the call threw (offline), and Value is then meaningless.
+    /// The failure is part of the return type on purpose: a bare default(T)
+    /// made a failed checkout and the backend's genuine "nothing to close"
+    /// the same false, which once read a failed sign-out as a completed one
+    /// and credited the next driver with the previous driver's laps.</summary>
+    private async Task<BackendCall<T>> RunBackend<T>(Func<CancellationToken, Task<T>> call)
     {
         try
         {
             var result = await call(_cts.Token);
             SetConnection(ConnectionState.Online);
-            return result;
+            return new BackendCall<T>(true, result);
         }
         catch (OperationCanceledException) when (_cts.IsCancellationRequested)
         {
@@ -825,9 +833,13 @@ public sealed class AgentService : IAsyncDisposable
         catch
         {
             SetConnection(ConnectionState.Offline);
-            return default;
+            return new BackendCall<T>(false, default!);
         }
     }
+
+    /// <summary>What <see cref="RunBackend"/> got: whether the backend answered,
+    /// and its answer when it did.</summary>
+    private readonly record struct BackendCall<T>(bool Ok, T Value);
 
     private async Task RunLoop(TimeSpan interval, Func<CancellationToken, Task> tick, bool runImmediately)
     {
