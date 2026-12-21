@@ -20,8 +20,9 @@ import { z } from "zod";
  * as a lap time, or a real in-lap that includes a long stop in the pit box
  * (iRacing's `LapLastLapTime` counts pit-box time; docs/plan.md, failure and
  * edge cases). Neither is a lap a leaderboard should hold, so the batch is
- * rejected as invalid input like any other malformed field. Nothing else bounds it: `laps.lap_time_ms` is an `int` with only a
- * `> 0` check, so without this a two-hour "lap" is stored valid and ranks.
+ * rejected as invalid input like any other malformed field. Nothing else bounds
+ * it: `laps.lap_time_ms` is an `int` with only a `> 0` check, so without this a
+ * two-hour "lap" is stored valid and ranks.
  *
  * It happens to keep `formatLapTime` inside the nine characters the /tv time
  * columns are fitted for (`59:59.999`, see arcade-board.tsx), but that is a
