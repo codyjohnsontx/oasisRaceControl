@@ -15,12 +15,14 @@ import { z } from "zod";
  * layout iRacing offers is the Nürburgring combined 24h circuit at roughly
  * 25 km, and the slowest cars in the catalogue take around twelve minutes to
  * get round it flat out; a car limping home on three wheels after a crash still
- * makes it inside thirty. No track or configuration the venue runs produces a
- * genuine lap longer than that, so a value past this is not a slow lap, it is a
- * lap that did not happen - a session timer or the wrong unit read as a lap
- * time - and the batch is rejected as invalid input like any other malformed
- * field. Nothing else bounds it: `laps.lap_time_ms` is an `int` with only a
- * `> 0` check, so without this a two-hour "lap" is stored valid and ranks.
+ * makes it inside thirty. It is an ingest rule, not a claim that nothing longer
+ * is ever reported: a value past it is a session timer or the wrong unit read
+ * as a lap time, or a real in-lap that includes a long stop in the pit box
+ * (iRacing's `LapLastLapTime` counts pit-box time; docs/plan.md, failure and
+ * edge cases). Neither is a lap a leaderboard should hold, so the batch is
+ * rejected as invalid input like any other malformed field. Nothing else bounds
+ * it: `laps.lap_time_ms` is an `int` with only a `> 0` check, so without this a
+ * two-hour "lap" is stored valid and ranks.
  *
  * It happens to keep `formatLapTime` inside the nine characters the /tv time
  * columns are fitted for (`59:59.999`, see arcade-board.tsx), but that is a

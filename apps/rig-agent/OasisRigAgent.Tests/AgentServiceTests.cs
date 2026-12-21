@@ -143,8 +143,7 @@ public sealed class AgentServiceTests : IDisposable
         public bool ValidatesLapTimes { get; init; }
 
         /// <summary>MAX_LAP_TIME_MS from apps/web/src/lib/events.ts: thirty
-        /// minutes. A lap past it is not a slow lap, it is a session timer or
-        /// the wrong unit read as one.</summary>
+        /// minutes, with its reasoning there.</summary>
         private const int MaxLapTimeMs = 30 * 60_000;
 
         private readonly object _storedLock = new();
@@ -849,7 +848,7 @@ public sealed class AgentServiceTests : IDisposable
         AgentStatus? latest = null;
         agent.StatusChanged += s => latest = s;
 
-        Assert.Equal(SwitchDriverResult.EndedNotQueued, await agent.SwitchDriverAsync());
+        Assert.Equal(SwitchDriverResult.EndedNoStintToName, await agent.SwitchDriverAsync());
 
         // The display must agree with what the driver was told: nothing is
         // waiting to be delivered, on this run or after a reboot. Not even the

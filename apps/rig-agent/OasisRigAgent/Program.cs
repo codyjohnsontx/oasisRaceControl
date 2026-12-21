@@ -208,7 +208,7 @@ _ = Task.Run(async () =>
                     // so this is the one case staff have to finish by hand -
                     // either there was no stint to name, or the outbox write
                     // failed and a restart would lose the retry.
-                    SwitchDriverResult.EndedNotQueued =>
+                    SwitchDriverResult.EndedNotQueued or SwitchDriverResult.EndedNoStintToName =>
                         "-> session ended here. Backend offline and the server may never be told - "
                         + "if someone was checked in on this rig, clear it from the staff screen.",
                     // The seat IS empty; only the backend has yet to hear it.
