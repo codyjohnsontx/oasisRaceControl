@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 /**
  * Default suite: pure logic plus the route handlers' auth and validation
- * branches. Runs everywhere including CI without a database.
+ * branches. Runs everywhere, no database needed.
  *
  * One exception, deliberate and documented in the root README:
  * src/lib/league-round-lifecycle.test.ts matches the include glob below and,
