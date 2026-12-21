@@ -718,7 +718,8 @@ public sealed class AgentService : IAsyncDisposable
     /// driver, or staff may have cleared the rig, or that driver's own check-in
     /// may have taken the stint over - in every one of those cases the backend
     /// finds nothing to close, answers false, and this stops asking. Only a
-    /// backend that could not be reached at all leaves it queued.
+    /// call that got no answer - an unreachable backend or an error response -
+    /// leaves it queued.
     ///
     /// Walk-up mode runs it before every check-in: the backend answers a
     /// check-in on a stint still open for the same driver with that same
@@ -773,8 +774,9 @@ public sealed class AgentService : IAsyncDisposable
         var batch = _queue.PendingBatch(FlushBatchSize);
         if (batch.Count == 0) return;
 
-        // A failed call means the backend could not be reached at all, which is
-        // the one case where re-sending this exact batch is the right thing to do.
+        // A failed call got no usable answer - the backend was unreachable, or
+        // answered with a 5xx or a refusal that names no lap - which is the one
+        // case where re-sending this exact batch is the right thing to do.
         var sent = await RunBackend(token => _client.SendLapsAsync(batch, token));
         if (!sent.Ok) return;
         var outcome = sent.Value;
