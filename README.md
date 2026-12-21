@@ -129,7 +129,7 @@ npm run test:integration
 
 The suite **skips** (it does not fail) when `TEST_DATABASE_URL` is unset. CI
 sets it: `.github/workflows/web-tests.yml` runs both suites on every pull
-request against a throwaway Postgres container. It reads only
+request against a throwaway Postgres container. The suite reads only
 `TEST_DATABASE_URL` - never `DATABASE_URL` - because these tests truncate every
 table and `.env.local` normally points at live Neon. The URL must be a local
 host with `test` in the database name; managed hosts are refused outright before
