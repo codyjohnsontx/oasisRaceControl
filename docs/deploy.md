@@ -46,11 +46,10 @@ site — see step 4.
    DATABASE_URL=<neon pooled url>
    ```
 
-3. From `apps/web`, run the migrations (and optional demo seed):
+3. From `apps/web`, run the migrations:
 
    ```bash
    npm run db:migrate
-   npm run db:seed   # optional demo data: drivers, rigs, staff login
    ```
 
 4. Use the **pooled** connection string — the host with `-pooler` in it, plus
