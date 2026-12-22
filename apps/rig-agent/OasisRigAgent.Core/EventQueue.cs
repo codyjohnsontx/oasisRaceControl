@@ -78,9 +78,8 @@ public sealed class EventQueue : IDisposable
     /// applies to the rows this ALTER back-fills: every Insert names `resolved`
     /// explicitly.
     ///
-    /// This path is reasoned, not walked. The agent is still a Phase 2 skeleton
-    /// on simulated telemetry, so no real rig has yet been upgraded holding a
-    /// queued backlog.</summary>
+    /// Pinned by A_pre_0_2_outbox_upgrades_with_its_backlog_unresolved in
+    /// EventQueueTests.</summary>
     private void AddResolvedColumnIfMissing()
     {
         if (HasOutboxColumn("resolved")) return;

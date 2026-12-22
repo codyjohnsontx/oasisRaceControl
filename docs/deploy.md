@@ -46,12 +46,17 @@ site — see step 4.
    DATABASE_URL=<neon pooled url>
    ```
 
-3. From `apps/web`, run the migrations (and optional demo seed):
+3. From `apps/web`, run the migrations:
 
    ```bash
    npm run db:migrate
-   npm run db:seed   # optional demo data: drivers, rigs, staff login
    ```
+
+   Then add your own rows: each rig with a random bearer token stored as its
+   hash, plus a random QR token of its own, as the rig agent's
+   [Configure](../apps/rig-agent/README.md#configure) section describes, and
+   staff rows with strong bcrypt-hashed passwords, as the root README's setup
+   step 3 describes.
 
 4. Use the **pooled** connection string — the host with `-pooler` in it, plus
    `sslmode=require`. Serverless functions each open their own pool, and the

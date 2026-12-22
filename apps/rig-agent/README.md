@@ -154,9 +154,10 @@ drive, FIA F4 at COTA Grand Prix): it connected, read the session strings
 exposed the garage-exit counter drop that is now a resync (its tests replay
 that log). The other trap sequences in
 `OasisRigAgent.Tests/Iracing/LapDetectorTests.cs` - pit lane, tow, replay,
-session change - are still written from the SDK's documented behaviour. **A
-rig posting laps to the hosted app is not yet verified**; run the diagnostic
-on every rig before trusting the wall.
+session change - are still written from the SDK's documented behaviour. At
+the 2026-09-27/28 event the rigs posted laps to the hosted app automatically,
+through internet drops that the outbox and retry path absorbed; run the
+diagnostic on every rig before trusting the wall.
 
 ### Diagnostic mode - run this first on a rig PC
 
@@ -964,8 +965,9 @@ outbox holds the only durable copy. See the event model in `docs/plan.md`.
 On macOS the iRacing source runs only as far as it can: the parser and
 detector against synthetic shared-memory blocks and tick sequences, and the
 whole agent against a local backend with the simulated source. Against the real
-sim, lap detection is verified on the owner's rig with the diagnostic above;
-posting to the hosted app from a rig is not yet verified.
+sim, lap detection is verified on the owner's rig with the diagnostic above,
+and at the 2026-09-27/28 event the rigs posted laps to the hosted app
+automatically.
 
 The live race position (`0.8-neon`) is covered the same way and no
 further: the array-element read, the session-type scan, every sampler rule,

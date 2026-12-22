@@ -13,7 +13,7 @@ Check-in, live timing, lap history, leaderboards, league night and rig monitorin
   TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5433/oasis_test npm test   # 875 + 9 lifecycle
   TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5433/oasis_test npm run test:integration   # 198
   ```
-- **In use:** ran on rig PCs at a two-day off-site event hosted by Cavender Cadillac of San Antonio on 2026-09-27/28, where over 100 people drove.
+- **In use:** ran on rig PCs at a two-day off-site event hosted by Cavender Cadillac of San Antonio on 2026-09-27/28, where over 100 drivers signed up.
 
 | The `/tv` wall board | Phone check-in |
 |---|---|
@@ -54,7 +54,7 @@ docs/                # Plan, architecture, ops runbooks, and measured results
 
 - **Phase 0 (venue safety gate): lifted by the project owner on 2026-09-26** ("disregard that rule we are past that. We need this to run"). `docs/venue-safety.md` keeps the guidance (read-only iRacing access, no elevation, bounded logging) as recommendations and as the checklist for a signed release; it no longer blocks running the agent on Oasis computers.
 - **Phase 1 (Oasis canary + iRacing spike): superseded by the agent's own `--diagnose` run on the owner's rig (2026-09-26).** The `laps` table and agent event contract remain provisional until an approved canary and recording session complete. See `docs/spike-checklist.md`, `docs/spike-findings.md`, and `spike/`.
-- **Phase 2 (web/API slice and rig agent): built.** Check-in, driver portal, TV leaderboard, staff dashboard, league night, ingestion API, fake-rig simulator, and the agent's outbox, attribution and quarantine all work. The agent also reads laps from iRacing's shared memory (`"telemetry": "iracing"`); its lap detection is verified against real iRacing on the owner's rig with `OasisRigAgent.exe --diagnose` (2026-09-26, test drive, FIA F4 at COTA Grand Prix), and that read-only diagnostic is the first check on any rig; **posting laps to the hosted app from a rig is not yet verified** (`apps/rig-agent/README.md`). Since 0.6 the rig agent shows a WinForms walk-up sign-in window, with the console screens behind `--console` as its fallback.
+- **Phase 2 (web/API slice and rig agent): built.** Check-in, driver portal, TV leaderboard, staff dashboard, league night, ingestion API, fake-rig simulator, and the agent's outbox, attribution and quarantine all work. The agent also reads laps from iRacing's shared memory (`"telemetry": "iracing"`); its lap detection is verified against real iRacing on the owner's rig with `OasisRigAgent.exe --diagnose` (2026-09-26, test drive, FIA F4 at COTA Grand Prix), and that read-only diagnostic is the first check on any rig. At the 2026-09-27/28 event the rigs posted laps to the hosted app automatically, through internet drops that the outbox and retry path absorbed (`apps/rig-agent/README.md`). Since 0.6 the rig agent shows a WinForms walk-up sign-in window, with the console screens behind `--console` as its fallback.
 
 ## Web app development
 
@@ -66,7 +66,7 @@ One-time setup:
    - **Local**: `docker run -d --name oasis-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=oasis -p 5433:5432 postgres:16`
    - **Neon**: create a project at neon.tech and copy the **pooled** connection string (the `-pooler` host, with `sslmode=require`).
 2. Copy `apps/web/.env.example` to `apps/web/.env.local` and fill in `DATABASE_URL` and `SESSION_SECRET`.
-3. Apply schema + dev data: `npm run db:migrate && npm run db:seed` (from `apps/web`). Seed data: rigs 1–3, QR tokens `demo-rig-1..3`, drivers with PIN 1234, staff login `staff@oasis.test` / `oasis-staff-demo`, tonight's featured combo. **The seed is for local/demo environments only** — its rig tokens, QR slugs, PINs, and staff password are deliberately guessable. In production, run only `db:migrate`, enroll rigs with random tokens (`openssl rand -hex 32`), and insert real staff rows with strong bcrypt-hashed passwords - no shorter than `MIN_STAFF_PASSWORD_LENGTH` in `apps/web/src/lib/staff-login-refusal.ts`, which sign-in enforces and nothing checks when the row is written.
+3. Apply schema + dev data: `npm run db:migrate && npm run db:seed` (from `apps/web`). Seed data: rigs 1–3, QR tokens `demo-rig-1..3`, drivers with PIN 1234, staff login `staff@oasis.test` / `oasis-staff-demo`, tonight's featured combo. **The seed is for local development only**: its rig tokens, QR slugs, PINs, and staff password are deliberately guessable. In production, run only `db:migrate`, enroll rigs with random tokens (`openssl rand -hex 32`), and insert real staff rows with strong bcrypt-hashed passwords - no shorter than `MIN_STAFF_PASSWORD_LENGTH` in `apps/web/src/lib/staff-login-refusal.ts`, which sign-in enforces and nothing checks when the row is written.
 4. Vercel: import this repo, set root directory to `apps/web`, add the same two env vars (use the Neon pooled URL).
 
 Daily loop:
