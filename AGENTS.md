@@ -507,8 +507,9 @@ reason are documented on `LapDetector` and pinned by
 test together. Lap detection is verified against real iRacing on the owner's
 rig with `OasisRigAgent.exe --diagnose` (reads and prints, posts nothing) on
 2026-09-26 - the garage-exit resync test replays that log - but most trap
-sequences are still hand-built from the SDK's documented behaviour, and a rig
-posting to the hosted app is not yet verified. Run `--diagnose` first on any rig.
+sequences are still hand-built from the SDK's documented behaviour. At the
+2026-09-27/28 event the rigs posted laps to the hosted app automatically. Run
+`--diagnose` first on any rig.
 
 The featured combo matches lap strings exactly, so the agent prints the
 `TrackDisplayName` / `TrackConfigName` / `CarScreenName` it posts on every lap
