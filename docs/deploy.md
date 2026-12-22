@@ -53,7 +53,7 @@ site — see step 4.
    ```
 
    Then add your own rows: each rig with a random bearer token stored as its
-   hash, plus its QR token, as the rig agent's
+   hash, plus a random QR token of its own, as the rig agent's
    [Configure](../apps/rig-agent/README.md#configure) section describes, and
    staff rows with strong bcrypt-hashed passwords, as the root README's setup
    step 3 describes.
