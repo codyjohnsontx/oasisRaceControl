@@ -811,6 +811,20 @@ and they for it, so apply it outside an event. It needs 0011 applied first.
    matched no account and nothing changed. It applies on that account's next
    request; the same statement with `false` takes it back.
 
+## Before adding a second venue
+
+Staff accounts, rigs and leagues carry a venue, but these parts still assume
+there is one. Do all three before inserting a second row into `venues`:
+
+- **League rounds, race capture and race results** must match rigs and leagues
+  by venue, so that a round takes laps and race places only from its own
+  venue's rigs.
+- **The staff page's league panel and the round and season controls** work on
+  the staff member's own venue, a network admin included. A network admin needs
+  a way to choose a venue.
+- **The 20-minute update's lap count** must count only the rigs of the venue
+  the monitor serves.
+
 ## Recovering a database that is behind the code
 
 **Symptom.** Routes that need a migration return HTTP 500 while the rest of the

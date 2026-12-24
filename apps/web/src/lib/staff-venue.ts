@@ -2,15 +2,17 @@ import { queryOne } from "./db";
 import type { StaffUser } from "./staff";
 
 /**
- * Which venue's data a staff member may see and change: their own venue's, or
- * every venue's for a network admin. This is the one place the rule lives.
+ * Which venue's data a staff member may see and change: their own venue's, and
+ * for a network admin every venue's rigs, laps, racers and rig monitor. This is
+ * the one place the rule lives.
  *
  * A route that takes an id asks `staffCanReach` before it touches the row, and
  * answers a refusal exactly as it answers an id that does not exist, so the
  * answer never says whether another venue holds that record. A query that lists
  * things adds `inVenueSql` (or `driverInVenueSql`) and `venueParams`. Work that
  * names no target - opening a round, rolling the season - is done for the staff
- * member's own venue, a network admin's included.
+ * member's own venue, a network admin's included, and so is the staff page's
+ * league panel.
  */
 
 type VenueStaff = Pick<StaffUser, "venueId" | "isNetworkAdmin">;

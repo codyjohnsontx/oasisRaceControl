@@ -146,13 +146,19 @@ flowchart TB
 - **Auth is split by actor.** Rig agents use static bearer tokens; drivers and
   staff use separate signed-cookie sessions. No actor can act outside its scope.
 - **Staff work for one venue.** `staff_users.venue_id` is the venue an account
-  may see and change; `is_network_admin` lifts that to every venue. The rule is
-  one module, `apps/web/src/lib/staff-venue.ts`, asked by every staff route and
-  page, and a record of another venue is answered exactly as one that does not
-  exist. Rigs and leagues carry the venue; stints, laps, rounds and seasons
-  follow from them, and a driver is in reach of any venue they have checked in
-  at. Both facts are read from the staff row on each request, not from the
-  cookie. The public boards and the featured combo are not split by venue.
+  may see and change; `is_network_admin` lifts that to every venue's rigs,
+  laps, racers and rig monitor. The league panel, opening a round and rolling a
+  season work on the staff member's own venue, a network admin included ([what
+  a second venue needs first](./deploy.md#before-adding-a-second-venue)). The
+  rule is one module, `apps/web/src/lib/staff-venue.ts`, asked by every staff
+  route and page, and a record of another venue is answered exactly as one that
+  does not exist. Rigs and leagues carry the venue; stints, laps, rounds and
+  seasons follow from them, and a driver is in reach of any venue they have
+  checked in at. A driver who has not checked in anywhere is in reach of staff
+  at every venue, who can look them up and reset their PIN, because a new racer
+  may have forgotten the PIN before the first ride. The venue and the flag are
+  read from the staff row on each request, not from the cookie. The public
+  boards and the featured combo are not split by venue.
 
 ## Where each piece is hosted
 

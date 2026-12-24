@@ -10,7 +10,7 @@ export type StaffUser = {
   displayName: string;
   /** The venue this account works for; what it may touch is staff-venue.ts's rule. */
   venueId: string;
-  /** Acts for every venue. Set by hand in the database, never by the app. */
+  /** Reaches past venueId as staff-venue.ts describes. Set by hand in the database, never by the app. */
   isNetworkAdmin: boolean;
 };
 

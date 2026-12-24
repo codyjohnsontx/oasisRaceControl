@@ -1,12 +1,15 @@
 -- Oasis Race Control - staff accounts belong to a venue.
 --
 -- The owner's decision (2026-09-13): a staff account works for one venue, and
--- the original owner of Oasis is a network admin, who may act for every venue.
+-- the original owner of Oasis is a network admin, who works with every venue's
+-- rigs, laps, racers and rig monitor. The league panel, opening a round and
+-- rolling a season work on the staff member's own venue, a network admin's
+-- included (docs/deploy.md, Before adding a second venue).
 -- This migration records which venue each thing staff act on belongs to:
 --
 --   venues                      one row, the venue that is running today
 --   staff_users.venue_id        the venue the account works for
---   staff_users.is_network_admin  true for an account that acts for every venue
+--   staff_users.is_network_admin  true for a network admin's account
 --   rigs.venue_id               and through its rig, every stint and lap
 --   leagues.venue_id            and through its league, every season and round
 --   monitor_state.venue_id      the venue the rig monitor and its channel serve
