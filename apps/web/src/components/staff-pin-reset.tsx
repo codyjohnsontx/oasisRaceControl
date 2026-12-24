@@ -130,7 +130,7 @@ export function StaffPinReset({ driver = null }: { driver?: PinResetTarget | nul
       }
       setOutcome({
         tone: "ok",
-        text: `PIN reset for ${selected.display_name}. They can sign in with the new PIN now, and their laps are unchanged. Any phone still signed in as them has been signed out.`,
+        text: `PIN reset for ${selected.display_name}. They can sign in with the new PIN now, and their laps are unchanged.`,
       });
       setSelected(null);
       setMatches(null);

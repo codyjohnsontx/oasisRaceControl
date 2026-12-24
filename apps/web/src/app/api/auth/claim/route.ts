@@ -9,16 +9,16 @@ const body = z.object({ pin: pinSchema });
 /** Upgrades a guest into a full profile on the SAME driver row — the night's
  * laps and results are preserved because nothing about lap ownership changes. */
 export async function POST(request: Request) {
+  const session = await getDriverSession();
+  if (!session) return Response.json({ error: "not_signed_in" }, { status: 401 });
+  if (!session.isGuest) {
+    return Response.json({ error: "not_a_guest" }, { status: 400 });
+  }
+
+  const input = await parseJsonBody(request, body);
+  if (input instanceof Response) return input;
+
   try {
-    const session = await getDriverSession();
-    if (!session) return Response.json({ error: "not_signed_in" }, { status: 401 });
-    if (!session.isGuest) {
-      return Response.json({ error: "not_a_guest" }, { status: 400 });
-    }
-
-    const input = await parseJsonBody(request, body);
-    if (input instanceof Response) return input;
-
     const driver = await queryOne<{ id: string; display_name: string }>(
       `update drivers
        set pin_hash = $2, is_guest = false, updated_at = now()
