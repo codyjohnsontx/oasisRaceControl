@@ -17,8 +17,9 @@ import {
  * the lockout went too), cannot sign in with the old one, still owns every lap,
  * and the audit_log row says which staff member did it and when.
  *
- * Only the two cookie readers are mocked: the staff session (so a test can be
- * staff or not) and the driver session a successful sign-in would set.
+ * Only the staff session is mocked (so a test can be staff or not), and the
+ * cookie store under the driver session, so each `phone` below holds the real
+ * signed cookie a sign-in gave it.
  */
 
 let staffUser: { userId: string; displayName: string } | null = null;
@@ -27,13 +28,20 @@ vi.mock("@/lib/staff", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/staff")>()),
   getStaffUser: async () => staffUser,
 }));
-vi.mock("@/lib/driver-session", () => ({
-  setDriverSession: async () => undefined,
+/** The cookies of whichever phone is making the request. */
+let phone = new Map<string, string>();
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (phone.has(name) ? { name, value: phone.get(name)! } : undefined),
+    set: (name: string, value: string) => void phone.set(name, value),
+  }),
 }));
+vi.stubEnv("SESSION_SECRET", "reset-pin-integration-test-secret");
 
 const { POST: resetPin } = await import("./route");
 const { GET: findDrivers } = await import("../drivers/route");
 const { POST: signIn } = await import("../../auth/login/route");
+const { GET: myLaps } = await import("../../me/laps/route");
 
 async function seedStaff(): Promise<{ userId: string; displayName: string }> {
   const { rows } = await testDb().query<{ id: string }>(
@@ -104,6 +112,7 @@ async function auditRows() {
 describeDb("POST /api/staff/reset-pin against real Postgres", () => {
   beforeEach(async () => {
     staffUser = null;
+    phone = new Map();
     await resetDb();
   });
   afterAll(closeTestDb);
@@ -161,6 +170,38 @@ describeDb("POST /api/staff/reset-pin against real Postgres", () => {
     const written = JSON.stringify(audit[0]);
     expect(written).not.toContain("4321");
     expect(written).not.toContain(stored[0]!.pin_hash);
+  });
+
+  it("ends the racer's old sessions, and nobody else's", async () => {
+    staffUser = await seedStaff();
+    const chuy = await seedRacer("chuy", "1111");
+    await seedRacer("Dana", "2222");
+
+    // Both phones signed in an hour before the reset.
+    const chuyPhone = new Map<string, string>();
+    const danaPhone = new Map<string, string>();
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() - 3_600_000 });
+    try {
+      phone = chuyPhone;
+      expect((await signInWith("chuy", "1111")).status).toBe(200);
+      phone = danaPhone;
+      expect((await signInWith("Dana", "2222")).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    phone = chuyPhone;
+    expect((await myLaps()).status).toBe(200);
+
+    expect((await reset(chuy, "4321")).status).toBe(200);
+
+    expect((await myLaps()).status).toBe(401);
+    phone = danaPhone;
+    expect((await myLaps()).status).toBe(200);
+
+    // The sign-in straight after the reset holds, on the same phone.
+    phone = chuyPhone;
+    expect((await signInWith("chuy", "4321")).status).toBe(200);
+    expect((await myLaps()).status).toBe(200);
   });
 
   it("refuses a caller who is not staff and leaves the PIN alone", async () => {

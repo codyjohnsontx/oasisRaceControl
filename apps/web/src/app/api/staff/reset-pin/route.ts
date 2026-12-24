@@ -52,6 +52,9 @@ export async function POST(request: Request) {
       await client.query("delete from pin_attempts where driver_id = $1", [row.id]);
       // Who and when come from the row itself (staff_user_id, created_at). The
       // PIN - new or old - is never written anywhere but as the bcrypt hash.
+      // This row also ends every session the driver had before it
+      // (endedByPinReset in lib/driver-session.ts), so whoever knew the old PIN
+      // is signed out; keep the action and target as they are.
       await client.query(
         `insert into audit_log (staff_user_id, action, target_type, target_id, detail)
          values ($1, 'reset_pin', 'driver', $2, $3)`,

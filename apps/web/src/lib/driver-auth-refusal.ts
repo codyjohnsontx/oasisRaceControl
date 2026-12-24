@@ -3,8 +3,8 @@
  * refuses. The rig says the same things in its own order (`SignInStep` in
  * apps/rig-agent/OasisRigAgent.Core/WalkUp/SignInFlow.cs - it looks the name
  * up first, through GET /api/auth/name, so it never has to tell a returning
- * driver their name is taken): a taken name on New profile points a returning
- * driver at Sign in rather than at a different name, and a wrong PIN points
+ * driver their name is taken): a taken name on New profile or Guest points a
+ * returning driver at Sign in before any different name, and a wrong PIN points
  * them at staff, who reset PINs on /staff.
  */
 
@@ -15,7 +15,8 @@ export function driverAuthRefusal(mode: DriverAuthMode, error: unknown, suggesti
     if (mode === "register") {
       return "That name is already registered. If it's yours, use Sign in; otherwise pick a different name.";
     }
-    return suggestion ? `That name is taken — try “${String(suggestion)}”` : "That name is taken — pick another";
+    const other = suggestion ? `try “${String(suggestion)}”` : "pick a different name";
+    return `That name is already registered. If it's yours, use Sign in; otherwise ${other}.`;
   }
   if (error === "locked") return "Too many wrong PINs — ask staff to reset it, or try later";
   if (error === "invalid_credentials") {

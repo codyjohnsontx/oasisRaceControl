@@ -106,7 +106,7 @@ public sealed class DriverCheckInClient
         var body = await ReadJson(login, ct);
         if (login.StatusCode == HttpStatusCode.Unauthorized) return null;
         if ((int)login.StatusCode == 429)
-            throw new CheckInRefusedException($"the name \"{name}\" is locked after five wrong PINs - try again {LockedUntil(body)}");
+            throw new CheckInRefusedException($"the name \"{name}\" is locked after five wrong PINs - ask staff to reset your PIN, or try again {LockedUntil(body)}");
         if (login.StatusCode == HttpStatusCode.BadRequest)
             throw NameNotAllowed();
         if (!login.IsSuccessStatusCode)

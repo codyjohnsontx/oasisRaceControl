@@ -9,9 +9,9 @@ describe("driverAuthRefusal", () => {
     expect(message).toMatch(/pick a different name/);
   });
 
-  it("keeps the guest tab's suggested name", () => {
-    expect(driverAuthRefusal("guest", "name_taken", "Mike 2")).toContain("Mike 2");
-    expect(driverAuthRefusal("guest", "name_taken")).toMatch(/pick another/);
+  it("points a taken guest name at Sign in before suggesting another", () => {
+    expect(driverAuthRefusal("guest", "name_taken", "Mike 2")).toMatch(/use Sign in; otherwise try “Mike 2”/);
+    expect(driverAuthRefusal("guest", "name_taken")).toMatch(/use Sign in; otherwise pick a different name/);
   });
 
   it("points a wrong PIN at staff and a new driver at New profile", () => {

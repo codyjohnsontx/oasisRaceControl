@@ -33,6 +33,8 @@ export function Portal({ displayName, isGuest, activeRigNumber, initialLaps }: P
     const poll = setInterval(async () => {
       try {
         const res = await fetch("/api/me/laps", { cache: "no-store" });
+        // Signed out elsewhere (staff reset the PIN): show the sign-in form.
+        if (res.status === 401 && !cancelled) router.refresh();
         if (!res.ok) return;
         const data = (await res.json()) as { laps: PortalLap[] };
         if (!cancelled && Array.isArray(data.laps)) setLaps(data.laps);
@@ -44,7 +46,7 @@ export function Portal({ displayName, isGuest, activeRigNumber, initialLaps }: P
       cancelled = true;
       clearInterval(poll);
     };
-  }, []);
+  }, [router]);
 
   const tracks = useMemo(
     () => [...new Set(laps.map((l) => l.track_name))].sort(),
