@@ -231,7 +231,7 @@ describeDb("0012_staff_venue_scope on a database with live staff rows", () => {
     );
     const verify = readFileSync(join(MIGRATIONS_DIR, "..", "verify", UPGRADE), "utf8");
     const { rows } = await db.query<{ check_name: string; ok: boolean }>(verify);
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
     expect(rows.filter((check) => !check.ok)).toEqual([]);
   });
 });

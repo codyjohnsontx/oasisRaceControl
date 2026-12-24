@@ -52,11 +52,24 @@ with fingerprints (check_name, expected, actual) as (
            ('staff_users', 'venue_id'), ('staff_users', 'is_network_admin')))
     ),
     (
-      'keys to venues',
-      'leagues_venue_id_fkey, monitor_state_venue_id_fkey, rigs_venue_id_fkey, staff_users_venue_id_fkey',
-      (select string_agg(conname::text, ', ' order by conname::text collate "C")
+      'venues constraints',
+      'venues_name_key UNIQUE (name), venues_pkey PRIMARY KEY (id)',
+      -- Without Postgres 18's NOT NULL rows (contype 'n'), as 0009's does.
+      (select string_agg(conname || ' ' || pg_get_constraintdef(oid), ', ' order by conname::text collate "C")
        from pg_constraint
-       where contype = 'f' and convalidated and confrelid = to_regclass('public.venues'))
+       where conrelid = to_regclass('public.venues') and contype <> 'n')
+    ),
+    (
+      'keys to venues',
+      'leagues FOREIGN KEY (venue_id) REFERENCES venues(id), '
+        || 'monitor_state FOREIGN KEY (venue_id) REFERENCES venues(id), '
+        || 'rigs FOREIGN KEY (venue_id) REFERENCES venues(id), '
+        || 'staff_users FOREIGN KEY (venue_id) REFERENCES venues(id)',
+      -- An unvalidated key says so in its definition.
+      (select string_agg(conrelid::regclass || ' ' || pg_get_constraintdef(oid), ', '
+                order by conrelid::regclass::text collate "C")
+       from pg_constraint
+       where contype = 'f' and confrelid = to_regclass('public.venues'))
     ),
     (
       'default venue function',

@@ -270,6 +270,34 @@ describeDb("staff of two venues", () => {
       expect((await call("reset-pin", TARGETED["reset-pin"]!.body(newcomer.id))).status).toBe(200);
     });
 
+    it("waits for a racer's first check-in, and leaves them to the venue it was at", async () => {
+      const newcomer = await seedDriver("New Racer");
+      await signIn(home.staff);
+      const checkIn = await testDb().connect();
+      try {
+        await checkIn.query("update rig_assignments set ended_at = now(), end_reason = 'driver_ended'");
+        await checkIn.query("begin");
+        await checkIn.query("insert into rig_assignments (rig_id, driver_id) values ($1, $2)", [
+          away.rigId,
+          newcomer.id,
+        ]);
+        const reset = call("reset-pin", TARGETED["reset-pin"]!.body(newcomer.id));
+        // The reset is waiting on this check-in, not finished without it.
+        await vi.waitFor(async () => {
+          const { rows } = await testDb().query(
+            "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+          );
+          expect(rows).toHaveLength(1);
+        });
+        await checkIn.query("commit");
+
+        expect(await reset).toEqual({ status: 404, body: { error: "not_found" } });
+      } finally {
+        await checkIn.query("rollback");
+        checkIn.release();
+      }
+    });
+
     it("lists a racer who drives at both, with only the laps driven here", async () => {
       await testDb().query("update rig_assignments set ended_at = now(), end_reason = 'driver_ended'");
       await openAssignment(home.rigId, away.driverId);

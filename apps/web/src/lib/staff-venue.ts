@@ -1,4 +1,5 @@
-import { queryOne } from "./db";
+import type { PoolClient } from "pg";
+import { db } from "./db";
 import type { StaffUser } from "./staff";
 
 /**
@@ -51,14 +52,18 @@ const TARGETS = {
   monitor: `monitor_state m where m.id = $1 and ${inVenueSql("m.venue_id", 2)}`,
 } as const;
 
-/** Whether `id` exists and this staff member may act on it. False says no more than that. */
+/**
+ * Whether `id` exists and this staff member may act on it. False says no more
+ * than that. Pass a transaction's `client` to ask under a lock it holds.
+ */
 export async function staffCanReach(
   staff: VenueStaff,
   target: keyof typeof TARGETS,
   id: string,
+  client: Pick<PoolClient, "query"> = db(),
 ): Promise<boolean> {
-  const row = await queryOne(`select 1 as found from ${TARGETS[target]}`, [id, ...venueParams(staff)]);
-  return row !== null;
+  const { rows } = await client.query(`select 1 from ${TARGETS[target]}`, [id, ...venueParams(staff)]);
+  return rows.length > 0;
 }
 
 /** The rig monitor is one row, with one Discord channel, serving one venue. */

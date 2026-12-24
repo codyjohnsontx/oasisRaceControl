@@ -794,7 +794,7 @@ and they for it, so apply it outside an event. It needs 0011 applied first.
    psql "$DATABASE_URL" -f ../../db/verify/0012_staff_venue_scope.sql
    ```
 
-   Expect five rows, every one `ok = t`. Any `f`: stop and compare `actual`
+   Expect six rows, every one `ok = t`. Any `f`: stop and compare `actual`
    with `expected`.
 5. Merge, let the deploy finish, and load `/staff` in a browser that was
    already signed in: it opens without a new sign-in.
@@ -829,6 +829,8 @@ list is what is known so far, not a complete one:
   whole database. Both must become per venue.
 - **The 20-minute update's lap count** must count only the rigs of the venue
   the monitor serves.
+- **The rig monitor's alert history** must record a venue before the monitor is
+  moved to a different one (`monitor_state.venue_id`).
 
 ## Recovering a database that is behind the code
 

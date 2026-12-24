@@ -36,12 +36,15 @@ export async function POST(request: Request) {
   const input = parsed.data;
 
   try {
-    if (!(await staffCanReach(staff, "driver", input.driverId))) {
-      return Response.json({ error: "not_found" }, { status: 404 });
-    }
-
     const pinHash = await hashPin(input.newPin);
     const driver = await withTransaction(async (client) => {
+      // A check-in decides which venues a racer belongs to, and its new row
+      // takes a key-share lock on the driver. This lock waits for one in
+      // flight and holds off the next, so the answer below stays true until
+      // the new PIN is committed.
+      await client.query("select 1 from drivers where id = $1 for update", [input.driverId]);
+      if (!(await staffCanReach(staff, "driver", input.driverId, client))) return null;
+
       const updated = await client.query<{ id: string; display_name: string }>(
         `update drivers
          set pin_hash = $2, is_guest = false, updated_at = now()
