@@ -37,8 +37,8 @@ function normalizeRound(row: RawRound): LeagueRound {
   };
 }
 
-/** Tonight's round, if staff have one open. At most one exists venue-wide
- *  (enforced by the one_open_round_venue_wide index). Staff surfaces pass the
+/** Tonight's round, if staff have one open. At most one exists in the whole
+ *  database (enforced by the one_open_round_venue_wide index). Staff surfaces pass the
  *  staff member's venue and see only a round of its own league; the public
  *  ones pass nothing. */
 export async function getOpenRound(venueId?: string): Promise<LeagueRound | null> {
@@ -58,8 +58,9 @@ export async function getRound(roundId: string): Promise<LeagueRound | null> {
   return row ? normalizeRound(row) : null;
 }
 
-/** The season currently running (the one league's open season), or null before
- *  staff have ever opened a round. `venueId` as for getOpenRound. */
+/** The season currently running, or null before staff have ever opened a round.
+ *  `venueId` as for getOpenRound; without it, the latest-started open season of
+ *  any venue's league. */
 export async function getActiveSeason(venueId?: string): Promise<LeagueSeason | null> {
   return queryOne<LeagueSeason>(
     `select s.id, s.league_id, lg.name as league_name, s.name,

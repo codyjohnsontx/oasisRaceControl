@@ -121,7 +121,7 @@ flowchart TB
   (`one_open_assignment_per_rig`) guarantees at most one open assignment per rig
   even under concurrent check-ins — the app doesn't have to. League night gets
   the same treatment: `one_open_round_venue_wide` keeps at most one round open
-  across the venue, which is what makes "the lap that just landed belongs to
+  in the whole database, which is what makes "the lap that just landed belongs to
   tonight's round" unambiguous.
 - **League rounds own laps by window and combo, not by a foreign key.** Laps
   carry no round id, so ingestion is unchanged; the rule and its rationale live
