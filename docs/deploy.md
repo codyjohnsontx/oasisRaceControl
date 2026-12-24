@@ -814,7 +814,8 @@ and they for it, so apply it outside an event. It needs 0011 applied first.
 ## Before adding a second venue
 
 Staff accounts, rigs and leagues carry a venue, but these parts still assume
-there is one. Do all three before inserting a second row into `venues`:
+there is one. Change them before inserting a second row into `venues`. This
+list is what is known so far, not a complete one:
 
 - **League rounds, race capture and race results** must match rigs and leagues
   by venue, so that a round takes laps and race places only from its own
@@ -822,6 +823,10 @@ there is one. Do all three before inserting a second row into `venues`:
 - **The staff page's league panel and the round and season controls** work on
   the staff member's own venue, a network admin included. A network admin needs
   a way to choose a venue.
+- **The public league pages, the wall's league board and the live race feed**
+  must choose a venue when they look up the open season or round.
+- **One open round at a time and one featured combo per day** are rules for the
+  whole database. Both must become per venue.
 - **The 20-minute update's lap count** must count only the rigs of the venue
   the monitor serves.
 
