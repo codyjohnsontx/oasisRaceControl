@@ -7,8 +7,10 @@ import {
   openAssignment,
   resetDb,
   seedRig,
+  seedStaff,
   testDb,
 } from "@/test/db";
+import type { StaffUser } from "@/lib/staff";
 
 /**
  * The staff PIN reset against real Postgres, judged the way the racer meets
@@ -21,7 +23,7 @@ import {
  * staff or not) and the driver session a successful sign-in would set.
  */
 
-let staffUser: { userId: string; displayName: string } | null = null;
+let staffUser: StaffUser | null = null;
 
 vi.mock("@/lib/staff", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/staff")>()),
@@ -34,14 +36,6 @@ vi.mock("@/lib/driver-session", () => ({
 const { POST: resetPin } = await import("./route");
 const { GET: findDrivers } = await import("../drivers/route");
 const { POST: signIn } = await import("../../auth/login/route");
-
-async function seedStaff(): Promise<{ userId: string; displayName: string }> {
-  const { rows } = await testDb().query<{ id: string }>(
-    `insert into staff_users (email, password_hash, display_name)
-     values ('counter@example.com', 'not-a-real-hash', 'Counter Staff') returning id`,
-  );
-  return { userId: rows[0]!.id, displayName: "Counter Staff" };
-}
 
 async function seedRacer(name: string, pin: string): Promise<string> {
   const { rows } = await testDb().query<{ id: string }>(
@@ -109,7 +103,7 @@ describeDb("POST /api/staff/reset-pin against real Postgres", () => {
   afterAll(closeTestDb);
 
   it("gets a locked-out racer back in on a new PIN and logs who did it", async () => {
-    const staff = await seedStaff();
+    const staff = await seedStaff("Counter Staff");
     const rig = await seedRig(1);
     const chuy = await seedRacer("chuy", "1111");
     await seedLap(rig.id, chuy);
@@ -177,7 +171,7 @@ describeDb("POST /api/staff/reset-pin against real Postgres", () => {
   it("refuses a staff session's request from another origin and leaves the PIN alone", async () => {
     // The cookie rides along on a same-site request from another origin; the
     // Origin header is what tells the route the staff page did not send it.
-    staffUser = await seedStaff();
+    staffUser = await seedStaff("Counter Staff");
     const chuy = await seedRacer("chuy", "1111");
 
     const response = await reset(chuy, "4321", "4321", { origin: "http://staff-tools.localhost" });
@@ -191,7 +185,10 @@ describeDb("POST /api/staff/reset-pin against real Postgres", () => {
   it("leaves the PIN and the lockout alone when the audit row cannot be written", async () => {
     // A session for a staff account that no longer exists: the audit_log
     // foreign key refuses the row after the PIN update has run.
-    staffUser = { userId: "00000000-0000-4000-8000-000000000000", displayName: "Gone" };
+    staffUser = {
+      ...(await seedStaff("Gone")),
+      userId: "00000000-0000-4000-8000-000000000000",
+    };
     const chuy = await seedRacer("chuy", "1111");
     for (let attempt = 0; attempt < 5; attempt += 1) await signInWith("chuy", "2222");
 
@@ -212,7 +209,7 @@ describeDb("POST /api/staff/reset-pin against real Postgres", () => {
   });
 
   it("leaves the PIN alone when the confirmation does not match", async () => {
-    staffUser = await seedStaff();
+    staffUser = await seedStaff("Counter Staff");
     const chuy = await seedRacer("chuy", "1111");
 
     const response = await reset(chuy, "4321", "4312");
@@ -223,7 +220,7 @@ describeDb("POST /api/staff/reset-pin against real Postgres", () => {
   });
 
   it("finds the racer by part of their name, whatever the case, with their laps and lockout", async () => {
-    staffUser = await seedStaff();
+    staffUser = await seedStaff("Counter Staff");
     const rig = await seedRig(1);
     const chuy = await seedRacer("chuy", "1111");
     await seedRacer("chuy2", "9999");

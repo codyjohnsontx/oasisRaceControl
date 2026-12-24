@@ -66,7 +66,7 @@ One-time setup:
    - **Local**: `docker run -d --name oasis-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=oasis -p 5433:5432 postgres:16`
    - **Neon**: create a project at neon.tech and copy the **pooled** connection string (the `-pooler` host, with `sslmode=require`).
 2. Copy `apps/web/.env.example` to `apps/web/.env.local` and fill in `DATABASE_URL` and `SESSION_SECRET`.
-3. Apply schema + dev data: `npm run db:migrate && npm run db:seed` (from `apps/web`). Seed data: rigs 1–3, QR tokens `demo-rig-1..3`, drivers with PIN 1234, staff login `staff@oasis.test` / `oasis-staff-demo`, tonight's featured combo. **The seed is for local development only**: its rig tokens, QR slugs, PINs, and staff password are deliberately guessable. In production, run only `db:migrate`, enroll rigs with random tokens (`openssl rand -hex 32`), and insert real staff rows with strong bcrypt-hashed passwords - no shorter than `MIN_STAFF_PASSWORD_LENGTH` in `apps/web/src/lib/staff-login-refusal.ts`, which sign-in enforces and nothing checks when the row is written.
+3. Apply schema + dev data: `npm run db:migrate && npm run db:seed` (from `apps/web`). Seed data: rigs 1–3, QR tokens `demo-rig-1..3`, drivers with PIN 1234, staff login `staff@oasis.test` / `oasis-staff-demo`, tonight's featured combo. **The seed is for local development only**: its rig tokens, QR slugs, PINs, and staff password are deliberately guessable. In production, run only `db:migrate`, enroll rigs with random tokens (`openssl rand -hex 32`), and insert real staff rows with strong bcrypt-hashed passwords - no shorter than `MIN_STAFF_PASSWORD_LENGTH` in `apps/web/src/lib/staff-login-refusal.ts`, which sign-in enforces and nothing checks when the row is written. A new staff account or rig belongs to the venue while there is only one; once there are more, the insert must name a `venue_id`.
 4. Vercel: import this repo, set root directory to `apps/web`, add the same two env vars (use the Neon pooled URL).
 
 Daily loop:
@@ -114,7 +114,8 @@ one row per open page, the live race feed's one row per rig and its grouping,
 order, staleness and driver join, league night's race result (captured at the
 flag and followed until each car crosses the line, kept through a second race
 on the same rigs, swept at close, frozen by a staff correction) and the points it scores, the
-upgrade path of a migration onto a database that already holds laps, and the
+upgrade path of a migration onto a database that already holds laps or staff
+accounts, every staff route and page tried by staff of another venue, and the
 staff PIN reset judged through the driver sign-in it repairs (new PIN in, old
 PIN out, lockout gone, laps kept, audit row written) - are covered by a
 separate suite that needs a real database:

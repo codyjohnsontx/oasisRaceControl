@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { closeLeagueRound } from "@/lib/league-queries";
 import { getStaffUser, writeAudit } from "@/lib/staff";
+import { staffCanReach } from "@/lib/staff-venue";
 import { parseJsonBody } from "@/lib/http";
 
 const body = z.object({ roundId: z.uuid() });
@@ -25,7 +26,9 @@ export async function POST(request: Request) {
   if (input instanceof Response) return input;
 
   try {
-    const round = await closeLeagueRound(input.roundId);
+    const round = (await staffCanReach(staff, "round", input.roundId))
+      ? await closeLeagueRound(input.roundId)
+      : null;
     if (!round) {
       return Response.json({ error: "not_open" }, { status: 404 });
     }

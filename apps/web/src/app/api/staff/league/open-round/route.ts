@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     // Inside the try like every other query here: a database failure while
     // checking must come back as this route's JSON error contract, not as a
     // bodyless Next 500 the staff panel reads as an undefined error.
-    const alreadyOpen = await getOpenRound();
+    const alreadyOpen = await getOpenRound(staff.venueId);
     if (alreadyOpen) {
       return Response.json(
         { error: "round_already_open", roundId: alreadyOpen.id },
@@ -46,6 +46,7 @@ export async function POST(request: Request) {
     }
 
     const round = await openLeagueRound({
+      venueId: staff.venueId,
       name: input.name || null,
       trackName: input.trackName,
       trackConfig,
@@ -71,7 +72,9 @@ export async function POST(request: Request) {
     return Response.json({ roundId: round.id, roundNumber: round.roundNumber });
   } catch (error) {
     // Two staff opening a round at the same moment: one_open_round_venue_wide
-    // rejects the loser rather than leaving laps ambiguous.
+    // rejects the loser rather than leaving laps ambiguous. The index is still
+    // one round for the whole database, so a round open at another venue is
+    // refused here too - with no round id, which would be that venue's.
     if (isUniqueViolation(error)) {
       return Response.json({ error: "round_already_open" }, { status: 409 });
     }

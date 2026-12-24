@@ -145,6 +145,14 @@ flowchart TB
   `apps/web/src/lib/unattributed-cause.ts`).
 - **Auth is split by actor.** Rig agents use static bearer tokens; drivers and
   staff use separate signed-cookie sessions. No actor can act outside its scope.
+- **Staff work for one venue.** `staff_users.venue_id` is the venue an account
+  may see and change; `is_network_admin` lifts that to every venue. The rule is
+  one module, `apps/web/src/lib/staff-venue.ts`, asked by every staff route and
+  page, and a record of another venue is answered exactly as one that does not
+  exist. Rigs and leagues carry the venue; stints, laps, rounds and seasons
+  follow from them, and a driver is in reach of any venue they have checked in
+  at. Both facts are read from the staff row on each request, not from the
+  cookie. The public boards and the featured combo are not split by venue.
 
 ## Where each piece is hosted
 

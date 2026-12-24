@@ -18,7 +18,7 @@ export async function POST() {
   if (!staff) return Response.json({ error: "forbidden" }, { status: 403 });
 
   try {
-    const result = await rollLeagueSeason();
+    const result = await rollLeagueSeason(staff.venueId);
 
     if (result.status === "round_open") {
       return Response.json(

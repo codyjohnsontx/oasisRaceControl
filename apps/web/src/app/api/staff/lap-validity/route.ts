@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { queryOne } from "@/lib/db";
 import { getStaffUser, writeAudit } from "@/lib/staff";
+import { staffCanReach } from "@/lib/staff-venue";
 import { parseJsonBody } from "@/lib/http";
 
 const body = z.object({
@@ -21,6 +22,10 @@ export async function POST(request: Request) {
   const invalidate = input.action === "invalidate";
 
   try {
+    if (!(await staffCanReach(staff, "lap", input.lapId))) {
+      return Response.json({ error: "not_found" }, { status: 404 });
+    }
+
     const existing = await queryOne<{ driver_id: string | null }>(
       "select driver_id from laps where id = $1",
       [input.lapId],

@@ -739,6 +739,78 @@ records no place.
    database: from 0011 on, `v_league_race_session` is fingerprinted here
    rather than there.
 
+### Applying 0012_staff_venue_scope.sql
+
+`0012_staff_venue_scope.sql` gives every staff account, rig and league, and the
+rig monitor, a venue, and adds the network admin flag
+([architecture.md](./architecture.md)). It is additive: one new table
+(`venues`, holding the one venue that is running today), one function, and five
+columns filled in by their defaults without a rewrite. Existing staff accounts
+keep their email and password, belong to that venue, and see and do exactly what
+they did before. It makes nobody a network admin.
+
+The order is **migrate, verify, merge and deploy, then name the network admin**.
+A database ahead of the code changes nothing. Code ahead of the database fails
+every staff sign-in and staff page, and the build gate refuses that deploy.
+Nobody has to sign in again: the venue is read from the staff row on every
+request, so a session from before the deploy carries on. Going back to the
+previous deployment is safe with the migration applied.
+
+Adding a column to `rigs` briefly waits for heartbeats and check-ins in flight,
+and they for it, so apply it outside an event. It needs 0011 applied first.
+
+1. Point at production exactly as in
+   [step 2 of the recovery runbook](#2-point-at-production-and-prove-it).
+2. Precheck. From `apps/web`: `npm run db:check`. Read the target line, then
+   expect exactly one missing file, `0012_staff_venue_scope.sql`. Anything more
+   and stop. In the SQL Editor, the same answer reads as one row with every
+   column `t` (read-only, one statement):
+
+   ```sql
+   select
+     exists (select 1 from schema_migrations where version = '0011_race_result_under_flag.sql') as has_0011,
+     not exists (select 1 from schema_migrations where version = '0012_staff_venue_scope.sql') as lacks_0012,
+     to_regclass('public.venues') is null as table_absent;
+   ```
+
+3. `npm run db:migrate`. Read the `migrating <host>/<database>` line; expect
+   `applied 0012_staff_venue_scope.sql` and `skip` for the rest.
+
+   Only if you cannot run it, paste this into Neon's SQL Editor as one
+   explicit transaction, with the whole of
+   `db/migrations/0012_staff_venue_scope.sql` copied in unaltered where marked:
+
+   ```sql
+   begin;
+   -- the whole of db/migrations/0012_staff_venue_scope.sql, unaltered
+   insert into schema_migrations (version) values ('0012_staff_venue_scope.sql');
+   commit;
+   ```
+
+4. Verify, whichever way you applied it, with
+   `db/verify/0012_staff_venue_scope.sql` - a single SELECT, like 0011's:
+
+   ```bash
+   psql "$DATABASE_URL" -f ../../db/verify/0012_staff_venue_scope.sql
+   ```
+
+   Expect five rows, every one `ok = t`. Any `f`: stop and compare `actual`
+   with `expected`.
+5. Merge, let the deploy finish, and load `/staff` in a browser that was
+   already signed in: it opens without a new sign-in.
+6. Name the network admin. Only the owner knows which account that is, so this
+   is run by hand, once, with the email that account signs in with:
+
+   ```sql
+   update staff_users set is_network_admin = true
+   where email = '<the email that account signs in with>'
+   returning display_name, is_network_admin;
+   ```
+
+   Expect exactly one row, and the right name on it. No row means the email
+   matched no account and nothing changed. It applies on that account's next
+   request; the same statement with `false` takes it back.
+
 ## Recovering a database that is behind the code
 
 **Symptom.** Routes that need a migration return HTTP 500 while the rest of the

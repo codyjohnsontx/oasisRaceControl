@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { query } from "@/lib/db";
 import { getStaffUser } from "@/lib/staff";
+import { driverInVenueSql, inVenueSql, venueParams } from "@/lib/staff-venue";
 
 export type StaffDriverMatch = {
   id: string;
@@ -28,6 +29,8 @@ function likeContains(value: string): string {
  * either; an exact match sorts first. Lap count and last lap are there so staff
  * can tell "chuy" from "chuy2" before changing anyone's PIN. Staff-only, so
  * listing names is not the enumeration leak it would be on a public route.
+ * Only racers this staff member could reset, and only the laps driven at their
+ * venue (lib/staff-venue.ts).
  */
 export async function GET(request: Request) {
   const staff = await getStaffUser();
@@ -38,19 +41,22 @@ export async function GET(request: Request) {
     return Response.json({ error: "invalid_input" }, { status: 400 });
   }
 
+  const lapsHere = `from laps l join rigs r on r.id = l.rig_id
+                    where l.driver_id = d.id and ${inVenueSql("r.venue_id", 3)}`;
+
   try {
     const drivers = await query<StaffDriverMatch>(
       `select d.id, d.display_name::text as display_name, d.is_guest,
               d.status::text as status,
-              (select count(*)::int from laps l where l.driver_id = d.id) as lap_count,
-              (select max(l.completed_at) from laps l where l.driver_id = d.id) as last_lap_at,
+              (select count(*)::int ${lapsHere}) as lap_count,
+              (select max(l.completed_at) ${lapsHere}) as last_lap_at,
               case when p.locked_until > now() then p.locked_until end as locked_until
        from drivers d
        left join pin_attempts p on p.driver_id = d.id
-       where d.display_name like $1
+       where d.display_name like $1 and ${driverInVenueSql("d.id", 3)}
        order by d.display_name = $2 desc, d.display_name
        limit ${MAX_MATCHES}`,
-      [likeContains(parsed.data), parsed.data],
+      [likeContains(parsed.data), parsed.data, ...venueParams(staff)],
     );
     return Response.json({ drivers });
   } catch (error) {

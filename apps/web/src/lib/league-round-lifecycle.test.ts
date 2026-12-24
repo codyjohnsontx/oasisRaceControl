@@ -85,6 +85,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
   let dbModule: typeof import("./db");
   let league: typeof import("./league-queries");
   let admin: Client | undefined;
+  let venueId: string;
   const rigs: Record<string, string> = {};
   const assignments: Record<string, string> = {};
   let rigSeq = 0;
@@ -110,6 +111,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
     process.env.DATABASE_URL = testUrl;
     dbModule = await import("./db");
     league = await import("./league-queries");
+    venueId = (await dbModule.queryOne<{ id: string }>("select id from venues"))!.id;
   }, 60_000);
 
   afterAll(async () => {
@@ -247,7 +249,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
     const racer = await driver("League Racer");
     const customer = await driver("Walk-in Customer");
 
-    const round = await league.openLeagueRound(WEEK_ONE);
+    const round = await league.openLeagueRound({ venueId, ...WEEK_ONE });
     expect(await featuredCombo()).toMatchObject({
       track_name: "Spa-Francorchamps",
       car_name: "Porsche 911 GT3 R",
@@ -306,7 +308,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
       ],
     );
 
-    const round = await league.openLeagueRound(WEEK_ONE);
+    const round = await league.openLeagueRound({ venueId, ...WEEK_ONE });
     await league.closeLeagueRound(round.id);
 
     expect(await featuredCombo()).toEqual(featured);
@@ -332,7 +334,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
 
   it("keeps a driver in the round's field when every lap of theirs is invalid", async () => {
     const spinner = await driver("Binned Every Lap");
-    const round = await league.openLeagueRound(WEEK_ONE);
+    const round = await league.openLeagueRound({ venueId, ...WEEK_ONE });
 
     const binned = await ingestLap(spinner, {
       trackName: WEEK_ONE.trackName,
@@ -357,7 +359,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
   it("budgets laps per driver, so one long stint cannot empty another's list", async () => {
     const grinder = await driver("Ran All Night");
     const latecomer = await driver("Arrived Late");
-    const round = await league.openLeagueRound(WEEK_ONE);
+    const round = await league.openLeagueRound({ venueId, ...WEEK_ONE });
 
     // More laps than one round-wide request returns, all from one driver and
     // all earlier than the other's. The round page polls every expanded row in
@@ -435,6 +437,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
       );
 
       losing = league.openLeagueRound({
+        venueId,
         name: "Week 2",
         trackName: "Monza",
         trackConfig: null,
@@ -468,7 +471,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
   it("puts a round opened during a season roll into the new season, not the ended one", async () => {
     // Seed a committed open season with a finished round, the state a venue is
     // in on the first of the month.
-    const first = await league.openLeagueRound(WEEK_ONE);
+    const first = await league.openLeagueRound({ venueId, ...WEEK_ONE });
     await league.closeLeagueRound(first.id);
     const endingSeason = (await league.getActiveSeason())!;
 
@@ -495,6 +498,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
       );
 
       opening = league.openLeagueRound({
+        venueId,
         name: "Week 1",
         trackName: "Monza",
         trackConfig: null,
@@ -550,7 +554,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
         [league_!.id, "Held Season"],
       );
 
-      opening = league.openLeagueRound(WEEK_ONE);
+      opening = league.openLeagueRound({ venueId, ...WEEK_ONE });
       opening.catch(() => {}); // awaited below; don't trip on the gap
 
       // The opener is now parked on one_open_season_per_league.
@@ -578,11 +582,11 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
   });
 
   it("ends the running season and starts the next one in its place", async () => {
-    const round = await league.openLeagueRound(WEEK_ONE);
+    const round = await league.openLeagueRound({ venueId, ...WEEK_ONE });
 
     // A live round would be orphaned out of the standings, so the roll is
     // refused rather than silently stranding it.
-    expect(await league.rollLeagueSeason()).toMatchObject({
+    expect(await league.rollLeagueSeason(venueId)).toMatchObject({
       status: "round_open",
       roundId: round.id,
     });
@@ -590,7 +594,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
     await league.closeLeagueRound(round.id);
 
     const before = await league.getActiveSeason();
-    const rolled = await league.rollLeagueSeason();
+    const rolled = await league.rollLeagueSeason(venueId);
     if (rolled.status !== "rolled") throw new Error(`did not roll: ${rolled.status}`);
     expect(rolled.endedSeasonId).toBe(before!.id);
 
@@ -605,12 +609,12 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
     expect(await league.listSeasonRounds(after!.id)).toHaveLength(0);
 
     // The next round lands in the new season, numbered from one again.
-    const next = await league.openLeagueRound(WEEK_ONE);
+    const next = await league.openLeagueRound({ venueId, ...WEEK_ONE });
     expect(next.seasonId).toBe(after!.id);
     expect(next.roundNumber).toBe(1);
   });
 
   it("has nothing to roll when no season has ever been opened", async () => {
-    expect(await league.rollLeagueSeason()).toEqual({ status: "no_season" });
+    expect(await league.rollLeagueSeason(venueId)).toEqual({ status: "no_season" });
   });
 });

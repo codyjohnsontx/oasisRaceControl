@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import { getStaffUser } from "@/lib/staff";
+import { staffCanReach } from "@/lib/staff-venue";
 import { pinSchema, hashPin } from "@/lib/driver-auth";
 import { refuseCrossOriginRequest } from "@/lib/http";
 
@@ -35,6 +36,10 @@ export async function POST(request: Request) {
   const input = parsed.data;
 
   try {
+    if (!(await staffCanReach(staff, "driver", input.driverId))) {
+      return Response.json({ error: "not_found" }, { status: 404 });
+    }
+
     const pinHash = await hashPin(input.newPin);
     const driver = await withTransaction(async (client) => {
       const updated = await client.query<{ id: string; display_name: string }>(

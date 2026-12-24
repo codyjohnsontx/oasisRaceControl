@@ -22,6 +22,8 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/staff", () => ({
   getStaffUser: () => getStaffUser(),
 }));
+// Every racer here is in reach; which ones are is venue-scope.integration.test.ts's.
+vi.mock("@/lib/staff-venue", () => ({ staffCanReach: async () => true }));
 
 const { POST } = await import("./route");
 

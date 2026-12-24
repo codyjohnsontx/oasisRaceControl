@@ -1,6 +1,7 @@
 import { describe } from "vitest";
 import { Pool } from "pg";
 import { createHash, randomUUID } from "node:crypto";
+import type { StaffUser } from "@/lib/staff";
 import { safeTestDatabaseUrl } from "./db-guard";
 
 /**
@@ -41,6 +42,42 @@ export async function resetDb(): Promise<void> {
              rigs, drivers, staff_users
     restart identity cascade
   `);
+  // Back to the one venue the migration made, so default_venue_id() answers.
+  await testDb().query(
+    "delete from venues where id <> (select id from venues order by created_at, id limit 1)",
+  );
+}
+
+/** The venue the migration made: the one every fixture lands in by default. */
+export async function homeVenueId(): Promise<string> {
+  const { rows } = await testDb().query<{ id: string }>(
+    "select id from venues order by created_at, id limit 1",
+  );
+  return rows[0]!.id;
+}
+
+/** A second venue. From here on, an insert that names no venue is refused. */
+export async function seedVenue(name: string): Promise<string> {
+  const { rows } = await testDb().query<{ id: string }>(
+    "insert into venues (name) values ($1) returning id",
+    [name],
+  );
+  return rows[0]!.id;
+}
+
+/** A staff account and the session it gets, at the home venue unless told otherwise. */
+export async function seedStaff(
+  displayName: string,
+  options: { venueId?: string; isNetworkAdmin?: boolean } = {},
+): Promise<StaffUser> {
+  const venueId = options.venueId ?? (await homeVenueId());
+  const isNetworkAdmin = options.isNetworkAdmin ?? false;
+  const { rows } = await testDb().query<{ id: string }>(
+    `insert into staff_users (email, password_hash, display_name, venue_id, is_network_admin)
+     values ($1, 'not-a-real-hash', $2, $3, $4) returning id`,
+    [`${randomUUID()}@example.com`, displayName, venueId, isNetworkAdmin],
+  );
+  return { userId: rows[0]!.id, displayName, venueId, isNetworkAdmin };
 }
 
 /** sha256 of a bearer token, matching lib/agent-auth's storage format. */
@@ -56,14 +93,19 @@ export type SeededRig = {
 };
 
 /** Inserts a rig with an agent bearer token and an active QR token. */
-export async function seedRig(rigNumber: number): Promise<SeededRig> {
+export async function seedRig(rigNumber: number, venueId?: string): Promise<SeededRig> {
   const agentToken = `test-agent-token-${rigNumber}-${randomUUID()}`;
   const qrToken = `test-qr-${rigNumber}-${randomUUID()}`;
 
   const { rows } = await testDb().query<{ id: string }>(
-    `insert into rigs (rig_number, display_name, agent_token_hash)
-     values ($1, $2, $3) returning id`,
-    [rigNumber, `Rig ${String(rigNumber).padStart(2, "0")}`, tokenHash(agentToken)],
+    `insert into rigs (rig_number, display_name, agent_token_hash, venue_id)
+     values ($1, $2, $3, $4) returning id`,
+    [
+      rigNumber,
+      `Rig ${String(rigNumber).padStart(2, "0")}`,
+      tokenHash(agentToken),
+      venueId ?? (await homeVenueId()),
+    ],
   );
   const id = rows[0]!.id;
 
@@ -131,9 +173,11 @@ export async function openLeagueRound(round: {
   trackName: string;
   trackConfig?: string | null;
   carName: string;
+  venueId?: string;
 }): Promise<string> {
   const league = await testDb().query<{ id: string }>(
-    "insert into leagues (name) values ('Wednesday League') returning id",
+    "insert into leagues (name, venue_id) values ('Wednesday League', $1) returning id",
+    [round.venueId ?? (await homeVenueId())],
   );
   const season = await testDb().query<{ id: string }>(
     "insert into league_seasons (league_id, name) values ($1, 'Test Season') returning id",
