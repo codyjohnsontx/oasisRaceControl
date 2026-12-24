@@ -682,7 +682,8 @@ driver's.
   driver is signed up and goes back to the name, which is theirs now.
   Names are unique across everyone the app has ever stored, not only this
   event's drivers.
-- Five wrong PINs lock that name for 15 minutes; the console says until when.
+- Five wrong PINs lock that name for 15 minutes; the console says until when,
+  and to ask staff to reset the PIN, which clears the lock.
 - The PIN is exactly 4 digits; anything else asks for it again and never
   reaches the backend.
 - The backend allows about ten sign-ups a minute per network address, and the
