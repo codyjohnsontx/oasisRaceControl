@@ -167,6 +167,7 @@ describe.skipIf(!SERVER_URL)("league round lifecycle (real Postgres)", () => {
         trackName: lap.trackName,
         trackConfig: lap.trackConfig ?? null,
         carName: lap.carName,
+        lapTimeMs: lap.lapTimeMs,
         incidentDelta: lap.incidentDelta ?? 0,
       },
       combo,

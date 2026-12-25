@@ -245,7 +245,8 @@ const ASSIGNMENT_WINDOW_CLOCK_SKEW = "15 minutes";
  * by the agent, so without this a rig's bearer token could name any assignment
  * that rig has ever held and credit a months-old driver with a lap they never
  * drove. A lap only attaches to an assignment that was actually running when it
- * was driven, give or take ASSIGNMENT_WINDOW_CLOCK_SKEW.
+ * was driven, give or take ASSIGNMENT_WINDOW_CLOCK_SKEW. A stint still open ends
+ * now for this check: its driver has not driven anything later than that.
  *
  * Keyed by each lap's POSITION in the batch, never by its eventId. A batch may
  * legitimately repeat an eventId - that is what the idempotency key is for - but
@@ -268,7 +269,7 @@ async function loadStampedAssignments(
   const rows = await query<StampedAssignment & { lap_index: number; in_window: boolean }>(
     `select lap.lap_index, a.id, a.driver_id,
             lap.completed_at >= a.started_at - $5::interval
-              and lap.completed_at < coalesce(a.ended_at, 'infinity'::timestamptz) + $5::interval
+              and lap.completed_at < coalesce(a.ended_at, now()) + $5::interval
               as in_window
      from unnest($2::int[], $3::uuid[], $4::timestamptz[])
        as lap (lap_index, assignment_id, completed_at)
