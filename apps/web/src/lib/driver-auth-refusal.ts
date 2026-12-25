@@ -18,7 +18,7 @@ export function driverAuthRefusal(mode: DriverAuthMode, error: unknown, suggesti
     return suggestion ? `That name is taken — try “${String(suggestion)}”` : "That name is taken — pick another";
   }
   if (error === "locked") return "Too many wrong PINs — ask staff to reset it, or try later";
-  if (error === "rate_limited") return "Too many tries from this network — wait a minute, then try again";
+  if (error === "rate_limited") return "Too many tries from this network, so wait a minute and try again";
   if (error === "invalid_credentials") {
     return "That name and PIN don't match. Try again, or ask staff to reset your PIN. New here? Use New profile.";
   }
