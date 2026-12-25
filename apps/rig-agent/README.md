@@ -682,11 +682,7 @@ driver's.
   driver is signed up and goes back to the name, which is theirs now.
   Names are unique across everyone the app has ever stored, not only this
   event's drivers.
-- Five wrong PINs for a name from one network address lock it for that address
-  for 15 minutes; the console says until when. The rigs and phones at the venue
-  share one address, so the name is locked on all of them and still works
-  elsewhere. Wrong PINs from many addresses together lock it everywhere; the
-  limits are in `apps/web/src/lib/driver-auth.ts`.
+- Five wrong PINs lock that name for 15 minutes; the console says until when.
 - The PIN is exactly 4 digits; anything else asks for it again and never
   reaches the backend.
 - The backend allows about ten sign-ups a minute per network address, and the
