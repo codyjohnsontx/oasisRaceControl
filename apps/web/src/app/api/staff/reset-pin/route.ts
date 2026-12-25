@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import { getStaffUser } from "@/lib/staff";
-import { pinSchema, hashPin } from "@/lib/driver-auth";
+import { pinSchema, hashPin, clearPinAttempts } from "@/lib/driver-auth";
 import { refuseCrossOriginRequest } from "@/lib/http";
 
 // The PIN arrives twice because staff type it on the racer's say-so, and a
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
 
       // A racer locked out by their own wrong guesses would otherwise stay
       // locked for up to 15 minutes after staff gave them a PIN that works.
-      await client.query("delete from pin_attempts where driver_id = $1", [row.id]);
+      await clearPinAttempts(row.id, client);
       // Who and when come from the row itself (staff_user_id, created_at). The
       // PIN - new or old - is never written anywhere but as the bcrypt hash.
       await client.query(

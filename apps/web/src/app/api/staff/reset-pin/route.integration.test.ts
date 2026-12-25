@@ -126,7 +126,8 @@ describeDb("POST /api/staff/reset-pin against real Postgres", () => {
     expect(response.status).toBe(200);
 
     const { rows: attempts } = await testDb().query(
-      "select * from pin_attempts where driver_id = $1",
+      `select driver_id from pin_attempts where driver_id = $1
+       union all select driver_id from pin_attempts_by_address where driver_id = $1`,
       [chuy],
     );
     expect(attempts).toHaveLength(0);

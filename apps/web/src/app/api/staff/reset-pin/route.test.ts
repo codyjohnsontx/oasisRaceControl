@@ -229,9 +229,13 @@ describe("POST /api/staff/reset-pin", () => {
     expect(statements()[0]![1][0]).toBe(DRIVER_ID);
   });
 
-  it("clears the driver's PIN lockout", async () => {
+  it("clears the driver's PIN lockout, for the name and for every address", async () => {
     await POST(post({ driverId: DRIVER_ID, newPin: "4321", confirmPin: "4321" }));
 
+    expect(statements()).toContainEqual([
+      "delete from pin_attempts_by_address where driver_id = $1",
+      [DRIVER_ID],
+    ]);
     expect(statements()).toContainEqual([
       "delete from pin_attempts where driver_id = $1",
       [DRIVER_ID],

@@ -6,10 +6,10 @@ import {
   displayNameSchema,
   pinSchema,
   verifyPin,
-  checkLockout,
-  recordPinFailure,
-  clearPinFailures,
+  countPinAttempt,
+  clearPinAttempts,
 } from "@/lib/driver-auth";
+import { rateLimit, clientIp } from "@/lib/rate-limit";
 
 const body = z.object({ displayName: displayNameSchema, pin: pinSchema });
 
@@ -18,6 +18,19 @@ const body = z.object({ displayName: displayNameSchema, pin: pinSchema });
 const DUMMY_PIN_HASH = "$2b$10$KWAPErVpVeGiV16GbCVpheKt9v50acLl2VRdevylCNm7B6L4SC7ni";
 
 export async function POST(request: Request) {
+  const address = clientIp(request);
+  // Judged before the name is looked up, so it answers the same for any name.
+  // Sized like the name lookup the rigs make first: every rig and phone in the
+  // venue shares one public address, and a full house may sign in at once.
+  // 503 and not 429, because the rig agent words every 429 from this route as a
+  // name locked by wrong PINs, and this limit says nothing about the name.
+  if (!rateLimit(`login:${address}`, 60, 60_000)) {
+    return Response.json(
+      { error: "rate_limited" },
+      { status: 503, headers: { "retry-after": "60" } },
+    );
+  }
+
   const input = await parseJsonBody(request, body);
   if (input instanceof Response) return input;
 
@@ -38,17 +51,17 @@ export async function POST(request: Request) {
       return Response.json({ error: "invalid_credentials" }, { status: 401 });
     }
 
-    const lockedUntil = await checkLockout(driver.id);
+    // Counted before the comparison, so overlapping tries cannot share a count.
+    const lockedUntil = await countPinAttempt(driver.id, address);
     if (lockedUntil) {
       return Response.json({ error: "locked", lockedUntil }, { status: 429 });
     }
 
     if (!(await verifyPin(input.pin, driver.pin_hash))) {
-      await recordPinFailure(driver.id);
       return Response.json({ error: "invalid_credentials" }, { status: 401 });
     }
 
-    await clearPinFailures(driver.id);
+    await clearPinAttempts(driver.id);
     await setDriverSession({
       driverId: driver.id,
       displayName: driver.display_name,

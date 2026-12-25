@@ -144,8 +144,8 @@ vars, which override the file):
   or has a new one pick a PIN (typed twice), logs them in or registers them
   through the app's own sign-in and check-in, posts their laps, and signs them
   out when they press Log out or close the program. The same name and PIN bring a returning driver back to
-  their own row on either rig, both days; five wrong PINs lock the name for 15
-  minutes (`apps/rig-agent/README.md`, Walk-up mode). Deploy the web app
+  their own row on either rig, both days; five wrong PINs from the
+  venue lock the name there for 15 minutes (`apps/rig-agent/README.md`, Walk-up mode). Deploy the web app
   before replacing a rig's exe with 0.8-neon or later: an older site has no
   `/api/auth/name`, and the rig cannot sign anyone in against it.
   Leave it out to keep the staff console.
@@ -738,6 +738,30 @@ records no place.
    with `expected`. `db/verify/0009_race_results.sql` still passes on this
    database: from 0011 on, `v_league_race_session` is fingerprinted here
    rather than there.
+
+### Applying 0013_pin_attempts_by_address.sql
+
+`0013_pin_attempts_by_address.sql` holds the count of a driver's PIN tries from
+one network address (`countPinAttempt` in `apps/web/src/lib/driver-auth.ts`). It
+is additive: one new table, `pin_attempts_by_address`, nothing existing altered,
+and it needs only 0001. Apply it to Neon **before merging** the change that adds
+it: the previous deployment never touches the table, while the new code answers
+a driver's PIN sign-in and a staff PIN reset with 500 without it.
+
+1. Point at production exactly as in
+   [step 2 of the recovery runbook](#2-point-at-production-and-prove-it).
+2. From `apps/web`: `npm run db:check`. Read the target line, then expect
+   `0013_pin_attempts_by_address.sql` among the missing files. Any other missing
+   file is applied by the next step too, so read its own section first.
+3. `npm run db:migrate`. Expect `applied 0013_pin_attempts_by_address.sql`.
+4. Verify with a single SELECT:
+
+   ```bash
+   psql "$DATABASE_URL" -f ../../db/verify/0013_pin_attempts_by_address.sql
+   ```
+
+   Expect four rows, every one `ok = t`. Any `f`: stop and compare `actual` with
+   `expected`.
 
 ## Recovering a database that is behind the code
 
