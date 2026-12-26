@@ -152,6 +152,8 @@ vars, which override the file):
 - `backendBaseUrl` must be `https://` (the agent rejects non-HTTPS except
   localhost, since the token rides on every request).
 - Each rig gets its own `rigToken`; the backend scopes the agent to that rig.
+  Limiting who can open the folder, and changing a token, are in
+  `apps/rig-agent/README.md` (Protect the rig's token).
 - `telemetry: "iracing"` reads laps from the sim's shared memory on that PC;
   `"simulated"` emits fake laps for testing; `"none"` gives heartbeat and
   driver display only. Run `OasisRigAgent.exe --diagnose` on a new rig first:
