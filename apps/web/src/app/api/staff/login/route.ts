@@ -22,9 +22,7 @@ const DUMMY_HASH = "$2b$12$Qa9uqadybCtvD1hUuIwzqOMnyOm.UCY9Ro1mEnw3B9fyAlkFH0GsG
 
 export async function POST(request: Request) {
   const address = clientIp(request);
-  // Every device in the venue shares one public address, so this one is sized
-  // for everybody there: one person's tries are held by countStaffSignIn below.
-  if (!rateLimit(`staff-login:${address}`, 30, 60_000)) {
+  if (!rateLimit(`staff-login:${address}`, 10, 60_000)) {
     return Response.json({ error: "rate_limited" }, { status: 429 });
   }
 

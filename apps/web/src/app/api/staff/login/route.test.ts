@@ -157,11 +157,11 @@ describe("POST /api/staff/login", () => {
           body: JSON.stringify({ email: "staff@oasis.test", password: "correct-horse" }),
         }),
       );
-    // Refused before any comparison, so the thirty tries take no time.
+    // Refused before any comparison, so the ten tries take no time.
     countStaffSignIn.mockResolvedValue(false);
 
     let last = await attempt();
-    for (let i = 1; i < 30; i += 1) last = await attempt();
+    for (let i = 1; i < 10; i += 1) last = await attempt();
     await expect(last.json()).resolves.toEqual({ error: "locked" });
 
     last = await attempt();

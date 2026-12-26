@@ -98,9 +98,12 @@ describeDb("POST /api/staff/login limits against real Postgres", () => {
 
   it("admits five tries for an email when twenty from one address overlap", async () => {
     const address = newAddress();
+    const servers = [signIn, await freshServer()];
 
     const responses = await Promise.all(
-      Array.from({ length: 20 }, () => signIn(request(address, EMAIL, WRONG))),
+      Array.from({ length: 20 }, (_, attempt) =>
+        servers[attempt % 2](request(address, EMAIL, WRONG)),
+      ),
     );
 
     expect(statuses(responses, 401)).toBe(5);
@@ -126,7 +129,10 @@ describeDb("POST /api/staff/login limits against real Postgres", () => {
     await addStaff("manager@oasis.test");
     const venue = newAddress();
     // Refused tries add nothing to the email's own count, however many there are.
-    for (let attempt = 0; attempt < 25; attempt += 1) await signIn(request(venue, EMAIL, WRONG));
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      if (attempt % 10 === 0) signIn = await freshServer();
+      await signIn(request(venue, EMAIL, WRONG));
+    }
     expect((await signIn(request(venue, EMAIL, PASSWORD))).status).toBe(429);
 
     expect((await signIn(request(venue, "manager@oasis.test", PASSWORD))).status).toBe(200);
@@ -146,6 +152,7 @@ describeDb("POST /api/staff/login limits against real Postgres", () => {
   it("starts both counts again after 15 quiet minutes", async () => {
     const address = newAddress();
     for (let round = 0; round < 6; round += 1) {
+      signIn = await freshServer();
       for (let attempt = 0; attempt < 4; attempt += 1) {
         expect((await signIn(request(address, EMAIL, WRONG))).status).toBe(401);
       }
