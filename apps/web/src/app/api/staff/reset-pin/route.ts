@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import { getStaffUser } from "@/lib/staff";
-import { pinSchema, hashPin } from "@/lib/driver-auth";
+import { pinSchema, hashPin, clearPinAttempts } from "@/lib/driver-auth";
 import { refuseCrossOriginRequest } from "@/lib/http";
 
 // The PIN arrives twice because staff type it on the racer's say-so, and a
@@ -10,6 +10,9 @@ import { refuseCrossOriginRequest } from "@/lib/http";
 const body = z
   .object({ driverId: z.uuid(), newPin: pinSchema, confirmPin: z.string() })
   .refine((input) => input.newPin === input.confirmPin, { path: ["confirmPin"] });
+
+/** Thrown, not returned, so the transaction puts the PIN counts back. */
+class DriverNotFound extends Error {}
 
 /** Display-name-only identity means no self-service recovery - staff PIN
  * reset is the recovery path (discovery decision). The driver row keeps its id,
@@ -37,6 +40,15 @@ export async function POST(request: Request) {
   try {
     const pinHash = await hashPin(input.newPin);
     const driver = await withTransaction(async (client) => {
+      // A racer locked out by their own wrong guesses would otherwise stay
+      // locked for up to 15 minutes after staff gave them a PIN that works.
+      // A sign-in try takes the counts first, then FOR KEY SHARE on the driver
+      // row for its foreign key check. Clearing the counts first keeps both in
+      // one order. It matters when the reset reads the driver row FOR UPDATE, as
+      // in https://github.com/codyjohnsontx/oasisRaceControl/pull/84: that
+      // conflicts with FOR KEY SHARE, so the two would wait on each other. The
+      // plain update below does not conflict.
+      await clearPinAttempts(input.driverId, client);
       const updated = await client.query<{ id: string; display_name: string }>(
         `update drivers
          set pin_hash = $2, is_guest = false, updated_at = now()
@@ -45,11 +57,8 @@ export async function POST(request: Request) {
         [input.driverId, pinHash],
       );
       const row = updated.rows[0];
-      if (!row) return null;
+      if (!row) throw new DriverNotFound();
 
-      // A racer locked out by their own wrong guesses would otherwise stay
-      // locked for up to 15 minutes after staff gave them a PIN that works.
-      await client.query("delete from pin_attempts where driver_id = $1", [row.id]);
       // Who and when come from the row itself (staff_user_id, created_at). The
       // PIN - new or old - is never written anywhere but as the bcrypt hash.
       await client.query(
@@ -60,12 +69,11 @@ export async function POST(request: Request) {
       return row;
     });
 
-    if (!driver) {
-      return Response.json({ error: "not_found" }, { status: 404 });
-    }
-
     return Response.json({ ok: true, displayName: driver.display_name });
   } catch (error) {
+    if (error instanceof DriverNotFound) {
+      return Response.json({ error: "not_found" }, { status: 404 });
+    }
     console.error("[staff/reset-pin] failed", (error as Error).message);
     return Response.json({ error: "server_error" }, { status: 500 });
   }

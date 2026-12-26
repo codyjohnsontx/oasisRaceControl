@@ -44,9 +44,12 @@ export async function GET(request: Request) {
               d.status::text as status,
               (select count(*)::int from laps l where l.driver_id = d.id) as lap_count,
               (select max(l.completed_at) from laps l where l.driver_id = d.id) as last_lap_at,
-              case when p.locked_until > now() then p.locked_until end as locked_until
+              (select max(p.locked_until)
+               from (select driver_id, locked_until from pin_attempts
+                     union all
+                     select driver_id, locked_until from pin_attempts_by_address) p
+               where p.driver_id = d.id and p.locked_until > now()) as locked_until
        from drivers d
-       left join pin_attempts p on p.driver_id = d.id
        where d.display_name like $1
        order by d.display_name = $2 desc, d.display_name
        limit ${MAX_MATCHES}`,

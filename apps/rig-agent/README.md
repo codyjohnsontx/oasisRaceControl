@@ -687,7 +687,8 @@ driver's.
   reaches the backend.
 - The backend allows about ten sign-ups a minute per network address, and the
   two event rigs share one, so a run of new names (taken ones too) on either
-  rig can make both wait a minute.
+  rig can make both wait a minute. It also allows 60 sign-ins a minute per
+  address; past that the rig says the backend could not sign you in (HTTP 503).
 - Names are 2 to 24 characters: letters, numbers, spaces and `. _ ' -`.
 - A rig whose QR token is not registered says so at the first name and asks
   again; fix `rigQrToken`.
@@ -761,7 +762,8 @@ after a goodbye with a lower sequence.
 from the prompt's exceptions: `wrong_pin_or_name` (a returning driver's wrong
 PIN - a login answering 401 - or a name that is already taken or not allowed,
 including one the name lookup refuses), `locked`, `rate_limited` (also the
-lookup's shared-address limit), `unreachable`, `other`. Only the returning
+lookup's shared-address limit), `unreachable`, `other` (also the login's
+shared-address limit, a 503). Only the returning
 path logs in and only the new path registers, and a refused lookup stops the
 driver before either, so each refused answer is one failed sign-in. A
 failure stays in every heartbeat until one is answered, so from

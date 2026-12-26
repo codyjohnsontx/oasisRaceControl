@@ -104,7 +104,8 @@ asserts on the HTML string; see `apps/web/vitest.config.ts`). The guarantees
 that live in Postgres - the `event_id` idempotency key, the
 one-open-assignment-per-rig/driver partial unique indexes, the
 `checkin_driver()` function, the sign-out that closes only the stint it names
-and only on the calling rig, the check constraints that keep an unattributed
+and only on the calling rig, the driver sign-in's PIN limits when tries
+overlap, the check constraints that keep an unattributed
 lap unrankable and make it say why, every rig heartbeat (v1 or v2) kept as a
 row with its clock skew worked out by the database, the tracks the wall lists
 as live off those heartbeats and the window they leave it after, the rig monitor's alerts
