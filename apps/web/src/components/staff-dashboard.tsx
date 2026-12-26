@@ -218,9 +218,14 @@ export function StaffDashboard({
         </h2>
         <div className="flex flex-col">
           {laps.map((lap) => (
+            // One line from md up. Narrower than that the line cannot hold
+            // everything, and what gave way was the name, so a phone gets
+            // three: time and name, rig and combo beside the button, then the
+            // reason under the name. The name and the reason wrap rather than
+            // cut off, since they say whose lap staff are about to restore.
             <div
               key={lap.id}
-              className={`flex items-center gap-3 border-b border-edge py-2 text-sm ${
+              className={`grid grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:flex border-b border-edge py-2 text-sm ${
                 lap.is_valid ? "" : "opacity-60"
               }`}
             >
@@ -229,7 +234,7 @@ export function StaffDashboard({
                 type="button"
                 onClick={() => resetPin(lap)}
                 title="Reset PIN"
-                className="w-32 truncate text-left underline decoration-dotted underline-offset-4"
+                className="col-span-2 min-h-11 break-words md:min-h-0 md:w-32 md:truncate text-left underline decoration-dotted underline-offset-4"
               >
                 {lap.driver_name}
               </button>
@@ -240,7 +245,7 @@ export function StaffDashboard({
                 {lap.track_name} · {lap.car_name}
               </span>
               {!lap.is_valid && (
-                <span className="text-invalid text-[10px] uppercase font-bold">
+                <span className="order-last col-start-2 col-span-2 break-words md:order-none text-invalid text-[10px] uppercase font-bold">
                   {lap.invalid_reason}
                 </span>
               )}
@@ -248,7 +253,7 @@ export function StaffDashboard({
                 type="button"
                 disabled={busyId === lap.id}
                 onClick={() => toggleLap(lap)}
-                className="text-xs font-bold uppercase tracking-wider border border-edge rounded-md px-2 py-1 disabled:opacity-40"
+                className="min-h-11 md:min-h-0 text-xs font-bold uppercase tracking-wider border border-edge rounded-md px-2 py-1 disabled:opacity-40"
               >
                 {lap.is_valid ? "Invalidate" : "Restore"}
               </button>
