@@ -11,6 +11,8 @@ const getStaffUser = vi.fn();
 const postDiscord = vi.fn();
 
 vi.mock("@/lib/staff", () => ({ getStaffUser: () => getStaffUser() }));
+// Whose monitor it is belongs to venue-scope.integration.test.ts.
+vi.mock("@/lib/staff-venue", () => ({ staffCanUseMonitor: async () => true }));
 vi.mock("@/lib/monitor/discord", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/monitor/discord")>()),
   postDiscord: (m: unknown) => postDiscord(m),

@@ -16,6 +16,8 @@ const scheduleMonitor = vi.fn();
 
 vi.mock("@/lib/db", () => ({ withTransaction: (fn: unknown) => withTransaction(fn) }));
 vi.mock("@/lib/staff", () => ({ getStaffUser: () => getStaffUser() }));
+// Whose monitor it is belongs to venue-scope.integration.test.ts.
+vi.mock("@/lib/staff-venue", () => ({ staffCanUseMonitor: async () => true }));
 vi.mock("@/lib/monitor/run", () => ({ scheduleMonitor: () => scheduleMonitor() }));
 
 const { POST } = await import("./route");

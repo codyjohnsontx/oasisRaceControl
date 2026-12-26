@@ -235,6 +235,9 @@ export async function loadSnapshot(
      from rigs r
      left join rig_assignments ra on ra.rig_id = r.id and ra.ended_at is null
      left join drivers d on d.id = ra.driver_id
+     -- The monitor serves one venue (0012_staff_venue_scope.sql): its channel and
+     -- the Rig health page show that venue's rigs. With no venue set, every rig.
+     where coalesce((select venue_id from monitor_state where id = 1), r.venue_id) = r.venue_id
      order by r.rig_number`,
   );
   // Through each rig's latest heartbeat (one index lookup per rig) and then
@@ -335,6 +338,10 @@ export async function loadSnapshot(
     [`${BOARD_DARK_AFTER_MS / 1000} seconds`],
   );
 
+  // Heartbeats and runs are picked up by rig below; laps and moves are lists of
+  // their own, so another venue's are dropped here.
+  const watched = new Set(rigRows.map((row) => row.id));
+
   const byRig = new Map<string, Heartbeat[]>();
   for (const row of heartbeatRows) {
     const list = byRig.get(row.rig_id) ?? [];
@@ -375,13 +382,13 @@ export async function loadSnapshot(
         ? { trackName: venue.track_name, trackConfig: venue.track_config, carName: venue.car_name }
         : null,
     longStintMinutes: venue?.long_stint_minutes ?? 120,
-    laps: lapRows.map(toLap),
+    laps: lapRows.filter((row) => watched.has(row.rig_id)).map(toLap),
     lapBests: bestRows.map((row) => ({
       combo: { trackName: row.track_name, trackConfig: row.track_config || null, carName: row.car_name },
       driverId: row.driver_id,
       lapTimeMs: row.best_ms,
     })),
-    moves: moveRows.map((row) => ({
+    moves: moveRows.filter((row) => watched.has(row.from_rig_id)).map((row) => ({
       fromRigId: row.from_rig_id,
       toRigId: row.to_rig_id,
       endedAt: row.ended_at.getTime(),

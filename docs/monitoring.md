@@ -19,6 +19,11 @@ refreshes every 15 s. It reads the monitor's snapshot in one read-only
 transaction and runs `evaluateRules` on it without claiming an evaluation, so
 opening it posts nothing.
 
+The monitor, with its one Discord channel, serves one venue:
+`monitor_state.venue_id`. It judges that venue's rigs, and only that venue's
+staff and network admins can open this page, use its buttons, or open a board
+from a staff link.
+
 - **Data flow** (`lib/monitor/flow.ts`, drawn by `components/rig-flow.tsx`):
   each rig as the pipeline its laps travel - iRacing, rig agent, network,
   then the server, database, feed and TV board every rig shares. A rig's

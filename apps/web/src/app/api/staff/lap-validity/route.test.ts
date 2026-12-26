@@ -20,6 +20,8 @@ vi.mock("@/lib/staff", () => ({
   getStaffUser: () => getStaffUser(),
   writeAudit: (...args: unknown[]) => writeAudit(...args),
 }));
+// Every lap here is in reach; which ones are is venue-scope.integration.test.ts's.
+vi.mock("@/lib/staff-venue", () => ({ staffCanReach: async () => true }));
 
 const { POST } = await import("./route");
 
@@ -28,7 +30,7 @@ const LAP_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 function post(body: unknown) {
   return new Request("http://localhost/api/staff/lap-validity", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { host: "localhost", origin: "http://localhost", "content-type": "application/json" },
     body: JSON.stringify(body),
   });
 }

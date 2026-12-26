@@ -105,7 +105,8 @@ with fingerprints (check_name, expected, actual) as (
       'state staff foreign key',
       'FOREIGN KEY (override_set_by) REFERENCES staff_users(id)',
       (select pg_get_constraintdef(oid) from pg_constraint
-       where conrelid = to_regclass('public.monitor_state') and contype = 'f')
+       -- By name: 0012 adds a second key, which db/verify/0012_staff_venue_scope.sql checks.
+       where conrelid = to_regclass('public.monitor_state') and conname = 'monitor_state_override_set_by_fkey')
     ),
     (
       'state row',

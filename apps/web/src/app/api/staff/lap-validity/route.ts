@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { queryOne } from "@/lib/db";
 import { getStaffUser, writeAudit } from "@/lib/staff";
-import { parseJsonBody } from "@/lib/http";
+import { staffCanReach } from "@/lib/staff-venue";
+import { parseJsonBody, refuseCrossOriginRequest } from "@/lib/http";
 
 const body = z.object({
   lapId: z.uuid(),
@@ -12,6 +13,9 @@ const body = z.object({
 /** Invalidate or restore a lap. Laps are never deleted — validity flips with
  * an audit trail so competition disputes stay resolvable. */
 export async function POST(request: Request) {
+  const refused = refuseCrossOriginRequest(request);
+  if (refused) return refused;
+
   const staff = await getStaffUser();
   if (!staff) return Response.json({ error: "forbidden" }, { status: 403 });
 
@@ -21,6 +25,10 @@ export async function POST(request: Request) {
   const invalidate = input.action === "invalidate";
 
   try {
+    if (!(await staffCanReach(staff, "lap", input.lapId))) {
+      return Response.json({ error: "not_found" }, { status: 404 });
+    }
+
     const existing = await queryOne<{ driver_id: string | null }>(
       "select driver_id from laps where id = $1",
       [input.lapId],
