@@ -14,7 +14,9 @@ const body = z
 
 /** Display-name-only identity means no self-service recovery - staff PIN
  * reset is the recovery path (discovery decision). The driver row keeps its id,
- * so every lap they have driven stays theirs. */
+ * so every lap they have driven stays theirs, and a ride they are on goes on.
+ * Saving the new hash also signs them out of every phone: a driver session is
+ * tied to the pin_hash it was issued under (lib/driver-session.ts). */
 export async function POST(request: Request) {
   // This changes a credential, so the staff cookie alone is not enough proof
   // the staff page sent it - see refuseCrossOriginRequest.
@@ -60,6 +62,8 @@ export async function POST(request: Request) {
       await client.query("delete from pin_attempts where driver_id = $1", [row.id]);
       // Who and when come from the row itself (staff_user_id, created_at). The
       // PIN - new or old - is never written anywhere but as the bcrypt hash.
+      // pinResetSince in lib/driver-session.ts reads this row by its action and
+      // target, so keep them as they are.
       await client.query(
         `insert into audit_log (staff_user_id, action, target_type, target_id, detail)
          values ($1, 'reset_pin', 'driver', $2, $3)`,

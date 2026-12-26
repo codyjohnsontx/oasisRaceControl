@@ -9,7 +9,7 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
 spec:
   # Two replicas is safe here, and that was checked rather than assumed:
-  # sessions are stateless HS256 cookies (src/lib/driver-session.ts,
+  # sessions are HS256 cookies with no per-pod state (src/lib/driver-session.ts,
   # src/lib/staff.ts), nothing uses websockets or SSE - every surface polls -
   # there are no scheduled jobs, the app never runs migrations, and check-in
   # atomicity is enforced by Postgres (checkin_driver() plus the

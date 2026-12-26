@@ -106,7 +106,7 @@ Check-in direction: web → API creates assignment → the agent picks it up fro
 
 ## Security model
 
-Per-rig bearer tokens (hashed at rest, staff-rotatable); agents can only write to their own rig. PIN brute-force: 5 attempts → exponential lockout per driver+IP. QR tokens are random slugs, replaceable per rig; photographed-QR remote check-in is a documented accepted risk for MVP (it grants no sim control and creates no laps). Driver sessions are signed JWTs, long-lived by design. Staff mutations require the staff role and write audit rows. Public surfaces expose display names only. Rate limiting on check-in and login endpoints (Vercel middleware / upstash-style counter in Postgres).
+Per-rig bearer tokens (hashed at rest, staff-rotatable); agents can only write to their own rig. PIN brute-force: 5 attempts → exponential lockout per driver+IP. QR tokens are random slugs, replaceable per rig; photographed-QR remote check-in is a documented accepted risk for MVP (it grants no sim control and creates no laps). Driver sessions are signed JWTs, long-lived by design, and end on every phone when staff reset the driver's PIN. Staff mutations require the staff role and write audit rows. Public surfaces expose display names only. Rate limiting on check-in and login endpoints (Vercel middleware / upstash-style counter in Postgres).
 
 ## Failure & edge cases (design targets)
 

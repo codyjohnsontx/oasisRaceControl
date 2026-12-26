@@ -182,7 +182,7 @@ provably safe. Two is, and here is the check:
 
 | Concern | Finding |
 |---|---|
-| Sessions | Stateless **HS256 JWT cookies** (`src/lib/driver-session.ts`, `src/lib/staff.ts`). No server-side session store, so any pod can verify a cookie any other pod signed. Verified live: a check-in signed by one replica was accepted by the other. |
+| Sessions | **HS256 JWT cookies** (`src/lib/driver-session.ts`, `src/lib/staff.ts`), each checked against its driver's or staff member's row in Postgres. No pod keeps session state, so any pod can verify a cookie any other pod signed. Verified live: a check-in signed by one replica was accepted by the other. |
 | WebSockets / SSE | None. Every surface polls on a timer (`docs/architecture.md`). Nothing has to stay pinned to one instance. |
 | Scheduled jobs | None. Opening a round and rolling a season are human actions from `/staff`. |
 | Migrations | Never run by the app. |
