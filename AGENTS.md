@@ -332,12 +332,12 @@ zod issue paths, which name events by their POSITION in the batch, parks exactly
 those rows in the outbox with the reason, logs each once, and flushes the rest.
 Two halves of that are load-bearing and easy to undo. A parked lap is **kept and
 never re-sent** - the outbox holds the only copy there has ever been, and
-re-sending it is the wedge (the rig went offline and re-sent the identical batch every five
-seconds, holding every lap behind it). And only a refusal that **names events**
-quarantines anything: a 401 from a rotated token, a 429 or a proxy's error page
-is also 4xx and names no lap, so it still counts as unreachable and everything
-is retried - quarantining on it would retire a whole venue's night over a config
-change. Parked laps are counted and displayed apart from the queued ones, so the
+re-sending it is the wedge (the rig went offline and re-sent the identical batch
+every five seconds, holding every lap behind it). And only a refusal that **names
+events** quarantines anything: a 401 from a rotated token, a 429 or a proxy's
+error page is also 4xx and names no lap, so it still counts as unreachable and
+everything is retried - quarantining on it would retire a whole venue's night
+over a config change. Parked laps are counted and displayed apart from the queued ones, so the
 rig's status line does not read the way it read while it was wedged.
 
 ## Rig heartbeats
