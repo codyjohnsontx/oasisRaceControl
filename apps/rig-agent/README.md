@@ -44,20 +44,12 @@ Built and verified end-to-end against the live backend:
   accounts for it, while the press that named no stint has nothing to show
   there. Either way a stint the backend still holds open on that rig has to be
   cleared from the staff dashboard
-- ✅ A lap the backend **refuses** is quarantined, not retried forever. The
-  body is validated whole, so one lap it will not accept 400s the entire batch;
-  the agent reads the zod issue paths, which name events by their position in
-  the batch, parks exactly those rows in the outbox with the reason the backend
-  gave, logs each once, and flushes the rest of the queue. The lap is kept and
-  never sent again - the outbox holds the only copy of it there has ever been -
-  and it is counted apart from the queued laps on the status line, because it is
-  waiting for a person rather than for the link to come back. Before this any
-  non-2xx threw, which the agent could not tell from the venue's network being
-  down, so it marked the rig offline and re-sent the identical oldest-first
-  batch every five seconds: one bad lap held every lap queued behind it for the
-  rest of the night. Only a refusal that NAMES events quarantines anything; a
-  401 from a rotated rig token, a 429, or a proxy's error page names no lap, so
-  those still count as unreachable and everything is retried
+- ✅ A lap the backend **refuses** is quarantined, not retried forever: the rig
+  keeps it for a person to look at, counts it apart from the queued laps on the
+  status line, and still sends the laps behind it. The full rule is in the root
+  [AGENTS.md](../../AGENTS.md#lap-attribution) ("Lap attribution"); to send a
+  parked lap again, see
+  [Un-parking a quarantined lap](#un-parking-a-quarantined-lap)
 - ✅ **Lap detection from iRacing** (`"telemetry": "iracing"`) - reads the
   sim's shared memory on the rig PC and posts each completed lap with the
   track, layout and car exactly as iRacing names them. See
