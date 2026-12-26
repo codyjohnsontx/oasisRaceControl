@@ -22,13 +22,20 @@ vi.mock("@/lib/staff", () => ({
   setStaffSession: (...args: unknown[]) => setStaffSession(...args),
 }));
 
+// The counts live in SQL: route.integration.test.ts covers them.
+const countStaffSignIn = vi.fn();
+vi.mock("@/lib/staff-sign-in-limit", () => ({
+  countStaffSignIn: (...args: unknown[]) => countStaffSignIn(...args),
+  clearStaffSignIns: vi.fn(),
+}));
+
 const { POST } = await import("./route");
 
 /** A real hash of "correct-horse", so a wrong password fails a real compare. */
 const KNOWN_HASH = bcrypt.hashSync("correct-horse", 6);
 
 /** The rate limiter is module-level and keyed by IP, so every request gets its
- * own address - otherwise the 10-per-minute limit would answer later tests. */
+ * own address - otherwise the per-minute limit would answer later tests. */
 let nextIp = 0;
 function post(body: unknown) {
   nextIp += 1;
@@ -42,6 +49,7 @@ function post(body: unknown) {
 beforeEach(() => {
   queryOne.mockReset();
   setStaffSession.mockReset();
+  countStaffSignIn.mockReset().mockResolvedValue(true);
 });
 
 describe("POST /api/staff/login", () => {
@@ -111,6 +119,34 @@ describe("POST /api/staff/login", () => {
     await expect(response.json()).resolves.toEqual({ error: "server_error" });
   });
 
+  it.each([
+    ["no account uses the email", null],
+    ["the stored hash has the new cost", 12],
+    ["the stored hash has an older cost", 6],
+  ])("does one comparison at cost 12 when %s", async (_case, cost) => {
+    queryOne.mockResolvedValueOnce(
+      cost && { id: "staff-uuid", display_name: "Cody", password_hash: bcrypt.hashSync("correct-horse", cost) },
+    );
+    const compare = vi.spyOn(bcrypt, "compare");
+
+    const response = await POST(post({ email: "staff@oasis.test", password: "wrong-horse" }));
+
+    expect(response.status).toBe(401);
+    const costs = compare.mock.calls.map(([, hash]) => bcrypt.getRounds(hash));
+    expect(costs.filter((used) => used === 12)).toHaveLength(1);
+    compare.mockRestore();
+  });
+
+  it("answers a try past the email's limit with locked, before any lookup", async () => {
+    countStaffSignIn.mockResolvedValueOnce(false);
+
+    const response = await POST(post({ email: "staff@oasis.test", password: "correct-horse" }));
+
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toEqual({ error: "locked" });
+    expect(queryOne).not.toHaveBeenCalled();
+  });
+
   it("keeps answering rate_limited with 429", async () => {
     const ip = "10.9.9.9";
     const attempt = () =>
@@ -121,11 +157,14 @@ describe("POST /api/staff/login", () => {
           body: JSON.stringify({ email: "staff@oasis.test", password: "correct-horse" }),
         }),
       );
-    queryOne.mockResolvedValue(null);
+    // Refused before any comparison, so the ten tries take no time.
+    countStaffSignIn.mockResolvedValue(false);
 
     let last = await attempt();
-    for (let i = 0; i < 10 && last.status !== 429; i += 1) last = await attempt();
+    for (let i = 1; i < 10; i += 1) last = await attempt();
+    await expect(last.json()).resolves.toEqual({ error: "locked" });
 
+    last = await attempt();
     expect(last.status).toBe(429);
     await expect(last.json()).resolves.toEqual({ error: "rate_limited" });
   });

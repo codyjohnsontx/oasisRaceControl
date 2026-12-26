@@ -56,7 +56,10 @@ site — see step 4.
    hash, plus a random QR token of its own, as the rig agent's
    [Configure](../apps/rig-agent/README.md#configure) section describes, and
    staff rows with strong bcrypt-hashed passwords, as the root README's setup
-   step 3 describes.
+   step 3 describes. Hash a staff password at cost 12, with
+   `crypt('<password>', gen_salt('bf', 12))`: `gen_salt('bf')` alone means cost 6.
+   Hashes made at a lower cost keep working, and setting the password again is
+   what raises them.
 
 4. Use the **pooled** connection string — the host with `-pooler` in it, plus
    `sslmode=require`. Serverless functions each open their own pool, and the
@@ -738,6 +741,34 @@ records no place.
    with `expected`. `db/verify/0009_race_results.sql` still passes on this
    database: from 0011 on, `v_league_race_session` is fingerprinted here
    rather than there.
+
+### Applying 0015_staff_sign_in_attempts.sql
+
+`0015_staff_sign_in_attempts.sql` holds the count of staff sign-in tries per
+email and network address (`apps/web/src/lib/staff-sign-in-limit.ts`). It is
+additive: one new table, `staff_sign_in_attempts`, nothing existing altered, and
+it needs no other migration. Apply it to Neon **before merging** the change that
+adds it: the previous deployment never touches the table, while the new code
+answers a staff sign-in with 500 without it. Staff already signed in are not
+affected either way.
+
+1. Point at production exactly as in
+   [step 2 of the recovery runbook](#2-point-at-production-and-prove-it).
+2. From `apps/web`: `npm run db:check`. Read the target line, then expect
+   `0015_staff_sign_in_attempts.sql` among the missing files. Any other missing
+   file is applied by the next step too, so read its own section first.
+3. `npm run db:migrate`. Expect `applied 0015_staff_sign_in_attempts.sql`.
+4. Verify with a single SELECT:
+
+   ```bash
+   psql "$DATABASE_URL" -f ../../db/verify/0015_staff_sign_in_attempts.sql
+   ```
+
+   Expect three rows, every one `ok = t`. Any `f`: stop and compare `actual`
+   with `expected`.
+
+An email that has to wait clears by itself after 15 minutes. To clear every wait
+at once: `delete from staff_sign_in_attempts;`.
 
 ## Recovering a database that is behind the code
 
