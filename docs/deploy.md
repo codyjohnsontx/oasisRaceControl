@@ -902,7 +902,7 @@ nothing left to retire.
 |---|---|---|
 | Web app | Vercel | Root Directory `apps/web`; env `DATABASE_URL` + `SESSION_SECRET` |
 | Database | Neon | pooled connection string; migrate before first deploy |
-| Migration gate | `npm run build` | fails a **production** build when the database is behind `db/migrations` (a preview only warns); `npm run db:check` runs it alone and names the database it read |
+| Migration gate | `npm run build` | fails a **production** build when the database is behind `db/migrations` (a preview only warns) or holds `db/seed.sql` values ([Before real customers](#4-before-real-customers)); `npm run db:check` runs it alone and names the database it read |
 | Rig agent | each sim PC | `backendBaseUrl` = Vercel domain; per-rig `rigToken` |
 | TV board | venue display | browser in kiosk mode at the **Shop wall board** link from `/staff` (TV boards) |
 | Local Kubernetes | your laptop | `./deploy/local/oasis-kind.sh up` - development and demonstration only, deploys nothing ([platform/local-kubernetes.md](./platform/local-kubernetes.md)) |
