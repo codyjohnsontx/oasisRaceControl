@@ -21,4 +21,9 @@ describe("NavMenu", () => {
     expect(html).toContain("Open screen menu");
     expect(html).toContain('href="/staff/login"');
   });
+
+  it("lists no rig page, since a driver reaches one from the code on the rig", () => {
+    location.pathname = "/";
+    expect(renderToStaticMarkup(<NavMenu />)).not.toContain('href="/r/');
+  });
 });

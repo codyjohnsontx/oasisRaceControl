@@ -29,11 +29,8 @@ than remembered: `npm run build` refuses to build production when the database
 is behind `db/migrations` - see
 [Migration order](#migration-order-and-the-gate-that-enforces-it).
 
-**If reusing the existing dev Neon database** (already migrated + seeded): skip
-to step 2. Note that the demo data and demo logins will be live on the public
-site — see step 4.
-
-**If standing up a fresh production database:**
+Production gets a database of its own, never one that `npm run db:seed` has
+filled:
 
 1. Create the database/branch in Neon.
 2. Put the pooled connection string in `apps/web/.env.local` — gitignored, and it
@@ -176,11 +173,18 @@ holds it, so set the combo first; the script refuses without one.
 
 ## 4. Before real customers
 
-- **Rotate every demo credential.** The seed (`db/seed.sql`) ships known demo
-  values — rig bearer tokens, the staff login, and demo driver PINs. Replace all
-  of them before the site is public; see the seed for the exact values to rotate.
-- **Clear demo data** if prod shares the seeded database — otherwise the demo
-  drivers show up on the live leaderboard.
+- **Keep seed values out.** `db/seed.sql` is for local development only. A
+  production build fails while its database holds one of these from that file,
+  and names the kind without printing the value:
+  - the staff account: add your own staff row and remove the seed's, or change
+    both its email and its password;
+  - a rig key: store the hash of a new random token in `rigs.agent_token_hash`
+    and put the token in that rig's config;
+  - a check-in code: add a random one to `rig_qr_tokens`, set `active = false`
+    on the seed's, then update the rig's config and its printed QR code.
+
+  The build does not look at the seed's sample drivers. Remove them by hand if
+  they are there.
 - **Point the TV** at the **Shop wall board** link under **TV boards** on
   `https://<your-vercel-domain>/staff`, in a kiosk browser, and bookmark that
   link for the kiosk to reopen (it opens the wall for a year). The bare `/tv`
@@ -224,13 +228,14 @@ running, because only one of these builds is what the venue sees:
 | Local, `DATABASE_URL` set | **build fails**, naming what is wrong |
 | Local, `DATABASE_URL` unset | skipped - no database is configured, so there is nothing to check |
 
-The rest is the same wherever it runs:
+The rest is the same wherever it runs, except where a row says otherwise:
 
 | Situation | Result |
 |---|---|
 | Every migration applied | build proceeds |
 | Database ahead of the checkout | warning only, build proceeds (that is a rollback) |
-| `SKIP_MIGRATION_CHECK=1` or `=true` | skipped, loudly |
+| Database holds a staff account, rig key or active check-in code from `db/seed.sql` | **production build fails**, naming the kind ([Before real customers](#4-before-real-customers)); preview and local builds do not look |
+| `SKIP_MIGRATION_CHECK=1` or `=true` | skipped, loudly, the seed values included |
 | `SKIP_MIGRATION_CHECK=` anything else | ignored with a warning; the gate stays on |
 
 A failed production build is the desired outcome: Vercel rejects the deploy and
