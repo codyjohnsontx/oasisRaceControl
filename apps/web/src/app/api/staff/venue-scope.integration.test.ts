@@ -72,10 +72,15 @@ async function signIn(staff: Pick<StaffUser, "userId" | "displayName">): Promise
     .sign(new TextEncoder().encode(process.env.SESSION_SECRET));
 }
 
-function post(body: unknown): Request {
+function post(body: unknown, headers: Record<string, string> = {}): Request {
   return new Request("http://localhost/api/staff", {
     method: "POST",
-    headers: { host: "localhost", origin: "http://localhost", "content-type": "application/json" },
+    headers: {
+      host: "localhost",
+      origin: "http://localhost",
+      "content-type": "application/json",
+      ...headers,
+    },
     body: JSON.stringify(body),
   });
 }
@@ -173,6 +178,8 @@ const HANDLERS: Record<string, { POST: (request: Request) => Promise<Response> }
   "event-mode": await import("./event-mode/route"),
   "monitor/run": await import("./monitor/run/route"),
   "monitor/test-message": await import("./monitor/test-message/route"),
+  "league/open-round": { POST: openRound },
+  "league/roll-season": { POST: rollSeason },
 };
 
 async function call(route: string, body: object) {
@@ -244,6 +251,33 @@ describeDb("staff of two venues", () => {
         await signIn(staff);
         expect((await call(route, body)).status).toBe(200);
       }
+    });
+  });
+
+  describe.each(Object.keys(HANDLERS))("%s", (route) => {
+    it("takes a JSON request from the staff page's own origin, and no other", async () => {
+      // Opening a round and rolling a season both need no round open.
+      if (OTHERS.includes(route)) {
+        await testDb().query("update league_rounds set closed_at = now()");
+      }
+      await signIn(route in MONITOR ? home.staff : away.staff);
+      const targeted = TARGETED[route];
+      const body = targeted?.body(targeted.target()) ?? MONITOR[route] ?? COMBO;
+      const send = async (headers?: Record<string, string>) =>
+        answer(await HANDLERS[route]!.POST(post(body, headers)));
+      const before = await everything();
+
+      expect(await send({ origin: "https://elsewhere.example" })).toEqual({
+        status: 403,
+        body: { error: "cross_origin" },
+      });
+      expect(await send({ "content-type": "text/plain" })).toEqual({
+        status: 415,
+        body: { error: "unsupported_media_type" },
+      });
+      expect(await everything()).toBe(before);
+
+      expect((await send()).status).toBe(200);
     });
   });
 
@@ -336,14 +370,14 @@ describeDb("staff of two venues", () => {
     const awaySeason = await getActiveSeason(away.venueId);
     await signIn(home.staff);
     // Home has no season yet, and is not told that another venue has.
-    expect((await rollSeason()).status).toBe(404);
+    expect((await rollSeason(post({}))).status).toBe(404);
 
     await testDb().query(
       `with l as (insert into leagues (name, venue_id) values ('Home League', $1) returning id)
        insert into league_seasons (league_id, name) select id, 'Old month' from l`,
       [home.venueId],
     );
-    expect((await rollSeason()).status).toBe(200);
+    expect((await rollSeason(post({}))).status).toBe(200);
     expect((await getActiveSeason(home.venueId))?.name).not.toBe("Old month");
     expect(await getActiveSeason(away.venueId)).toEqual(awaySeason);
   });

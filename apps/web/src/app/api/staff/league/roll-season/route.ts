@@ -1,3 +1,4 @@
+import { refuseCrossOriginRequest } from "@/lib/http";
 import { rollLeagueSeason } from "@/lib/league-queries";
 import { getStaffUser, writeAudit } from "@/lib/staff";
 
@@ -13,7 +14,10 @@ import { getStaffUser, writeAudit } from "@/lib/staff";
  * the season around a live round would strand it out of the standings the
  * board shows.
  */
-export async function POST() {
+export async function POST(request: Request) {
+  const refused = refuseCrossOriginRequest(request);
+  if (refused) return refused;
+
   const staff = await getStaffUser();
   if (!staff) return Response.json({ error: "forbidden" }, { status: 403 });
 

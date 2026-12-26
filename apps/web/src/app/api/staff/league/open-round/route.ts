@@ -2,7 +2,7 @@ import { z } from "zod";
 import { isUniqueViolation } from "@/lib/db";
 import { getOpenRound, openLeagueRound } from "@/lib/league-queries";
 import { getStaffUser, writeAudit } from "@/lib/staff";
-import { parseJsonBody } from "@/lib/http";
+import { parseJsonBody, refuseCrossOriginRequest } from "@/lib/http";
 
 const body = z.object({
   trackName: z.string().trim().min(1).max(120),
@@ -23,6 +23,9 @@ const body = z.object({
  * closing the round puts whatever the combo was back (see closeLeagueRound).
  */
 export async function POST(request: Request) {
+  const refused = refuseCrossOriginRequest(request);
+  if (refused) return refused;
+
   const staff = await getStaffUser();
   if (!staff) return Response.json({ error: "forbidden" }, { status: 403 });
 

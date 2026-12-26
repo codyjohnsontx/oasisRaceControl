@@ -2,7 +2,7 @@ import { z } from "zod";
 import { closeLeagueRound } from "@/lib/league-queries";
 import { getStaffUser, writeAudit } from "@/lib/staff";
 import { staffCanReach } from "@/lib/staff-venue";
-import { parseJsonBody } from "@/lib/http";
+import { parseJsonBody, refuseCrossOriginRequest } from "@/lib/http";
 
 const body = z.object({ roundId: z.uuid() });
 
@@ -19,6 +19,9 @@ const body = z.object({ roundId: z.uuid() });
  * before league night - see closeLeagueRound.
  */
 export async function POST(request: Request) {
+  const refused = refuseCrossOriginRequest(request);
+  if (refused) return refused;
+
   const staff = await getStaffUser();
   if (!staff) return Response.json({ error: "forbidden" }, { status: 403 });
 

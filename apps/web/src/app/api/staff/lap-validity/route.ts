@@ -2,7 +2,7 @@ import { z } from "zod";
 import { queryOne } from "@/lib/db";
 import { getStaffUser, writeAudit } from "@/lib/staff";
 import { staffCanReach } from "@/lib/staff-venue";
-import { parseJsonBody } from "@/lib/http";
+import { parseJsonBody, refuseCrossOriginRequest } from "@/lib/http";
 
 const body = z.object({
   lapId: z.uuid(),
@@ -13,6 +13,9 @@ const body = z.object({
 /** Invalidate or restore a lap. Laps are never deleted — validity flips with
  * an audit trail so competition disputes stay resolvable. */
 export async function POST(request: Request) {
+  const refused = refuseCrossOriginRequest(request);
+  if (refused) return refused;
+
   const staff = await getStaffUser();
   if (!staff) return Response.json({ error: "forbidden" }, { status: 403 });
 

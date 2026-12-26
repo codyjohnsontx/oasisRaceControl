@@ -30,7 +30,7 @@ const LAP_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 function post(body: unknown) {
   return new Request("http://localhost/api/staff/lap-validity", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { host: "localhost", origin: "http://localhost", "content-type": "application/json" },
     body: JSON.stringify(body),
   });
 }
