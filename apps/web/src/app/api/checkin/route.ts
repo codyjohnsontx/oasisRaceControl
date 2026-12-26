@@ -16,13 +16,13 @@ const body = z.object({
  * assignments are never touched.
  */
 export async function POST(request: Request) {
-  const session = await getDriverSession();
-  if (!session) return Response.json({ error: "not_signed_in" }, { status: 401 });
-
-  const input = await parseJsonBody(request, body);
-  if (input instanceof Response) return input;
-
   try {
+    const session = await getDriverSession();
+    if (!session) return Response.json({ error: "not_signed_in" }, { status: 401 });
+
+    const input = await parseJsonBody(request, body);
+    if (input instanceof Response) return input;
+
     const rig = await queryOne<{
       rig_id: string;
       rig_number: number;
