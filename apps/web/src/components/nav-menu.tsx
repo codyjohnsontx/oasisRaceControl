@@ -27,12 +27,6 @@ const SCREEN_GROUPS: ScreenGroup[] = [
         match: (pathname) => pathname === "/",
       },
       {
-        href: "/r/demo-rig-1",
-        label: "Rig check-in",
-        description: "QR arrival flow",
-        match: (pathname) => pathname.startsWith("/r/"),
-      },
-      {
         href: "/me",
         label: "My laps",
         description: "Driver results and profile",

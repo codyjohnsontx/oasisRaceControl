@@ -449,16 +449,18 @@ Two rigs against the hosted app, tokens rotated on the backend first
 in `rigs.agent_token_hash`):
 
 ```json
-{ "backendBaseUrl": "https://oasis-race-control.vercel.app", "rigToken": "<RIG 1 TOKEN>", "rigNumber": 1, "rigQrToken": "demo-rig-1", "telemetry": "iracing" }
+{ "backendBaseUrl": "https://oasis-race-control.vercel.app", "rigToken": "<RIG 1 TOKEN>", "rigNumber": 1, "rigQrToken": "<RIG 1 QR TOKEN>", "telemetry": "iracing" }
 ```
 
 ```json
-{ "backendBaseUrl": "https://oasis-race-control.vercel.app", "rigToken": "<RIG 2 TOKEN>", "rigNumber": 2, "rigQrToken": "demo-rig-2", "telemetry": "iracing" }
+{ "backendBaseUrl": "https://oasis-race-control.vercel.app", "rigToken": "<RIG 2 TOKEN>", "rigNumber": 2, "rigQrToken": "<RIG 2 QR TOKEN>", "telemetry": "iracing" }
 ```
 
 `rigQrToken` is the slug in the rig's `/r/<token>` check-in URL
-(`rig_qr_tokens.token`); the seed's are `demo-rig-1` and `demo-rig-2`. If new
-slugs were inserted for the event, use those.
+(`rig_qr_tokens.token`). Give each rig a random one of its own
+(`openssl rand -hex 16`). To replace a rig's slug, insert the new row, set
+`active = false` on the old one, then update the rig's config and its printed QR
+code.
 
 ## Walk-up mode: the rig is the check-in
 
@@ -843,7 +845,7 @@ cd apps/rig-agent
 dotnet test                          # unit tests (net8.0 build; runs on a Mac)
 dotnet format --verify-no-changes    # CI fails on any formatting drift; drop the flag to fix
 OASIS_BACKEND_URL=https://oasis-race-control.vercel.app \
-OASIS_RIG_TOKEN=dev-rig-1-secret OASIS_RIG_NUMBER=1 OASIS_TELEMETRY=simulated \
+OASIS_RIG_TOKEN="<RIG 1 TOKEN>" OASIS_RIG_NUMBER=1 OASIS_TELEMETRY=simulated \
   dotnet run --project OasisRigAgent -f net8.0 -c Release
 ```
 
