@@ -5,6 +5,7 @@ import { setStaffSession } from "@/lib/staff";
 import { parseJsonBody } from "@/lib/http";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { MIN_STAFF_PASSWORD_LENGTH } from "@/lib/staff-login-refusal";
+import { clearStaffSignIns, countStaffSignIn } from "@/lib/staff-sign-in-limit";
 
 // Email format and password length are checked below rather than in the
 // schema so each refusal can name its rule. A body that fails the schema is
@@ -14,13 +15,16 @@ import { MIN_STAFF_PASSWORD_LENGTH } from "@/lib/staff-login-refusal";
 const body = z.object({ email: z.string(), password: z.string().max(200) });
 const emailAddress = z.email();
 
-// Same timing-equalization trick as driver login. Cost 6 to match the
-// gen_salt('bf') default used for seeded staff hashes, so the unknown-user
-// path takes the same time as a real comparison.
-const DUMMY_HASH = "$2b$06$vqi2yyu/tEilR7qgT5WOPOPUPtE3Y5gNq5JCC2j2rO/Ms3hlQwNiy";
+// Compared against when no account uses the email, so that answer takes the
+// same work as a wrong password. Its cost, 12, is the one new staff password
+// hashes are made with (docs/deploy.md, section 1); change the two together.
+const DUMMY_HASH = "$2b$12$Qa9uqadybCtvD1hUuIwzqOMnyOm.UCY9Ro1mEnw3B9fyAlkFH0GsG";
 
 export async function POST(request: Request) {
-  if (!rateLimit(`staff-login:${clientIp(request)}`, 10, 60_000)) {
+  const address = clientIp(request);
+  // Every device in the venue shares one public address, so this one is sized
+  // for everybody there: one person's tries are held by countStaffSignIn below.
+  if (!rateLimit(`staff-login:${address}`, 30, 60_000)) {
     return Response.json({ error: "rate_limited" }, { status: 429 });
   }
 
@@ -35,6 +39,12 @@ export async function POST(request: Request) {
   }
 
   try {
+    // Counted before the lookup, so the answer is the same for any email, and
+    // before the comparison, so overlapping tries cannot share a count.
+    if (!(await countStaffSignIn(input.email, address))) {
+      return Response.json({ error: "locked" }, { status: 429 });
+    }
+
     const staff = await queryOne<{
       id: string;
       display_name: string;
@@ -49,9 +59,14 @@ export async function POST(request: Request) {
       return Response.json({ error: "invalid_credentials" }, { status: 401 });
     }
     if (!(await bcrypt.compare(input.password, staff.password_hash))) {
+      // A hash made at a lower cost compares faster, so make up the difference.
+      if (bcrypt.getRounds(staff.password_hash) < bcrypt.getRounds(DUMMY_HASH)) {
+        await bcrypt.compare(input.password, DUMMY_HASH);
+      }
       return Response.json({ error: "invalid_credentials" }, { status: 401 });
     }
 
+    await clearStaffSignIns(input.email);
     await setStaffSession({ userId: staff.id, displayName: staff.display_name });
     return Response.json({ displayName: staff.display_name });
   } catch (error) {

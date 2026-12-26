@@ -116,7 +116,8 @@ flag and followed until each car crosses the line, kept through a second race
 on the same rigs, swept at close, frozen by a staff correction) and the points it scores, the
 upgrade path of a migration onto a database that already holds laps, and the
 staff PIN reset judged through the driver sign-in it repairs (new PIN in, old
-PIN out, lockout gone, laps kept, audit row written) - are covered by a
+PIN out, lockout gone, laps kept, audit row written), and the staff sign-in
+limits when tries overlap or another server answers - are covered by a
 separate suite that needs a real database:
 
 ```bash
