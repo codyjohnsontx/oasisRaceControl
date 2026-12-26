@@ -569,6 +569,58 @@ describeDb("POST /api/agent/events against real Postgres", () => {
     });
   });
 
+  it("ends an open stint now, give or take the clock allowance", async () => {
+    const rig = await seedRig(1);
+    const driver = await seedDriver("Cody J");
+    const assignmentId = await openAssignment(rig.id, driver.id);
+    const minutesAhead = (minutes: number) =>
+      new Date(Date.now() + minutes * 60_000).toISOString();
+
+    const response = await POST(
+      post(rig, [
+        {
+          ...LAP,
+          eventId: "evt-ahead-0001",
+          rigAssignmentId: assignmentId,
+          completedAt: minutesAhead(10),
+        },
+        {
+          ...LAP,
+          eventId: "evt-ahead-0002",
+          rigAssignmentId: assignmentId,
+          completedAt: minutesAhead(20),
+        },
+        {
+          ...LAP,
+          eventId: "evt-ahead-0003",
+          rigAssignmentId: assignmentId,
+          completedAt: minutesAhead(3 * 24 * 60),
+        },
+      ]),
+    );
+
+    // A rig clock ten minutes fast keeps its driver. Past the allowance the lap
+    // is kept with no owner, like any other lap outside its stint.
+    await expect(response.json()).resolves.toMatchObject({
+      results: [
+        { status: "accepted" },
+        { status: "accepted_unattributed" },
+        { status: "accepted_unattributed" },
+      ],
+    });
+    const laps = Object.fromEntries((await lapRows()).map((lap) => [lap.event_id, lap]));
+    expect(laps["evt-ahead-0001"]).toMatchObject({ driver_id: driver.id, is_valid: true });
+    for (const eventId of ["evt-ahead-0002", "evt-ahead-0003"]) {
+      expect(laps[eventId]).toMatchObject({
+        driver_id: null,
+        rig_assignment_id: null,
+        is_valid: false,
+        invalid_reason: "UNATTRIBUTED",
+        unattributed_cause: "outside_assignment_window",
+      });
+    }
+  });
+
   it("will not let an unattributed lap be marked valid", async () => {
     const rig = await seedRig(1);
     await POST(
@@ -850,6 +902,35 @@ describeDb("POST /api/agent/events against real Postgres", () => {
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({ error: "invalid_input" });
     expect(await lapRows()).toHaveLength(0);
+  });
+
+  it("stores a lap under the minimum lap time as invalid and keeps it off the board", async () => {
+    const rig = await seedRig(1);
+    const driver = await seedDriver("Cody J");
+    const assignmentId = await openAssignment(rig.id, driver.id);
+    const lap = { ...LAP, rigAssignmentId: assignmentId };
+
+    // Stored rather than refused: the agent parks a refused lap for good.
+    const response = await POST(
+      post(rig, [
+        { ...lap, eventId: "evt-tooquick-0001", lapTimeMs: 4_999 },
+        { ...lap, eventId: "evt-atfloor-0001", lapTimeMs: 5_000 },
+      ]),
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      results: [{ status: "accepted_invalid" }, { status: "accepted" }],
+    });
+    const laps = Object.fromEntries((await lapRows()).map((row) => [row.event_id, row]));
+    expect(laps["evt-tooquick-0001"]).toMatchObject({
+      driver_id: driver.id,
+      rig_assignment_id: assignmentId,
+      is_valid: false,
+      invalid_reason: "INCOMPLETE_LAP",
+    });
+    const fastest = await testDb().query("select lap_time_ms from v_fastest_tonight");
+    expect(fastest.rows).toEqual([{ lap_time_ms: 5_000 }]);
   });
 
   it("records a heartbeat against the authenticated rig only", async () => {
