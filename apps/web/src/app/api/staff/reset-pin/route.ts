@@ -42,9 +42,12 @@ export async function POST(request: Request) {
     const driver = await withTransaction(async (client) => {
       // A racer locked out by their own wrong guesses would otherwise stay
       // locked for up to 15 minutes after staff gave them a PIN that works.
-      // Before anything touches the driver row: a sign-in try takes the counts
-      // first and then the driver row (their foreign key), so a reset that took
-      // them the other way round could wait on a try that waits on the reset.
+      // A sign-in try takes the counts first, then FOR KEY SHARE on the driver
+      // row for its foreign key check. Clearing the counts first keeps both in
+      // one order. It matters when the reset reads the driver row FOR UPDATE, as
+      // in https://github.com/codyjohnsontx/oasisRaceControl/pull/84: that
+      // conflicts with FOR KEY SHARE, so the two would wait on each other. The
+      // plain update below does not conflict.
       await clearPinAttempts(input.driverId, client);
       const updated = await client.query<{ id: string; display_name: string }>(
         `update drivers

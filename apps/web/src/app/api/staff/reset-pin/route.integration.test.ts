@@ -224,7 +224,7 @@ describeDb("POST /api/staff/reset-pin against real Postgres", () => {
     expect(await auditRows()).toHaveLength(0);
   });
 
-  it("waits for a sign-in try's counts before it takes the racer's row", async () => {
+  it("clears the counts before it locks the driver row, the order a sign-in try uses", async () => {
     staffUser = await seedStaff();
     const chuy = await seedRacer("chuy", "1111");
     await signInWith("chuy", "2222");
@@ -243,8 +243,11 @@ describeDb("POST /api/staff/reset-pin against real Postgres", () => {
         expect(rows).toHaveLength(1);
       }, 5000);
 
-      // A counted try takes the racer's row last. If the waiting reset already
-      // held it, the two would be waiting on each other.
+      // A sign-in try takes the counts, then FOR KEY SHARE on the driver row for
+      // its foreign key check. A reset that already held that row FOR UPDATE, as
+      // in https://github.com/codyjohnsontx/oasisRaceControl/pull/84, would
+      // conflict and the two would wait on each other. The plain update alone
+      // does not conflict; this checks only that the reset keeps the same order.
       await signInTry.query("select 1 from drivers where id = $1 for update nowait", [chuy]);
     } finally {
       await signInTry.query("rollback");
