@@ -96,7 +96,8 @@ export async function countPinAttempt(
  * Removes every count for a driver, the name's and each address's: after a right
  * PIN, and inside the staff reset's transaction (its client is `on`). Addresses
  * go first, the order `countPinAttempt` takes the rows in, so the two never wait
- * on each other.
+ * on each other. For the same reason a transaction that also locks the driver
+ * row calls this first: a counted try takes that row last, for its foreign key.
  */
 export async function clearPinAttempts(
   driverId: string,

@@ -11,6 +11,9 @@ const body = z
   .object({ driverId: z.uuid(), newPin: pinSchema, confirmPin: z.string() })
   .refine((input) => input.newPin === input.confirmPin, { path: ["confirmPin"] });
 
+/** Thrown, not returned, so the transaction puts the PIN counts back. */
+class DriverNotFound extends Error {}
+
 /** Display-name-only identity means no self-service recovery - staff PIN
  * reset is the recovery path (discovery decision). The driver row keeps its id,
  * so every lap they have driven stays theirs. */
@@ -37,6 +40,12 @@ export async function POST(request: Request) {
   try {
     const pinHash = await hashPin(input.newPin);
     const driver = await withTransaction(async (client) => {
+      // A racer locked out by their own wrong guesses would otherwise stay
+      // locked for up to 15 minutes after staff gave them a PIN that works.
+      // Before anything touches the driver row: a sign-in try takes the counts
+      // first and then the driver row (their foreign key), so a reset that took
+      // them the other way round could wait on a try that waits on the reset.
+      await clearPinAttempts(input.driverId, client);
       const updated = await client.query<{ id: string; display_name: string }>(
         `update drivers
          set pin_hash = $2, is_guest = false, updated_at = now()
@@ -45,11 +54,8 @@ export async function POST(request: Request) {
         [input.driverId, pinHash],
       );
       const row = updated.rows[0];
-      if (!row) return null;
+      if (!row) throw new DriverNotFound();
 
-      // A racer locked out by their own wrong guesses would otherwise stay
-      // locked for up to 15 minutes after staff gave them a PIN that works.
-      await clearPinAttempts(row.id, client);
       // Who and when come from the row itself (staff_user_id, created_at). The
       // PIN - new or old - is never written anywhere but as the bcrypt hash.
       await client.query(
@@ -60,12 +66,11 @@ export async function POST(request: Request) {
       return row;
     });
 
-    if (!driver) {
-      return Response.json({ error: "not_found" }, { status: 404 });
-    }
-
     return Response.json({ ok: true, displayName: driver.display_name });
   } catch (error) {
+    if (error instanceof DriverNotFound) {
+      return Response.json({ error: "not_found" }, { status: 404 });
+    }
     console.error("[staff/reset-pin] failed", (error as Error).message);
     return Response.json({ error: "server_error" }, { status: 500 });
   }

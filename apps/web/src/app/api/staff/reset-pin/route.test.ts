@@ -210,8 +210,17 @@ describe("POST /api/staff/reset-pin", () => {
     const response = await POST(post({ driverId: DRIVER_ID, newPin: "4321", confirmPin: "4321" }));
 
     expect(response.status).toBe(404);
-    expect(statements()).toHaveLength(1);
+    // The update that matched no row is the last thing it ran.
+    expect(statements().at(-1)![0]).toContain("update drivers");
     expect(auditParams()).toHaveLength(0);
+  });
+
+  it("rolls back when it finds no driver, so no count is cleared", async () => {
+    query.mockResolvedValue({ rows: [] });
+
+    await POST(post({ driverId: DRIVER_ID, newPin: "4321", confirmPin: "4321" }));
+
+    await expect(withTransaction.mock.results[0]!.value).rejects.toThrow();
   });
 
   it("stores a hash the new PIN passes and the old PIN does not", async () => {
@@ -226,7 +235,7 @@ describe("POST /api/staff/reset-pin", () => {
     expect(await bcrypt.compare("4321", hash)).toBe(true);
     expect(await bcrypt.compare("1111", hash)).toBe(false);
     // Updated in place by id - the racer keeps the row their laps point at.
-    expect(statements()[0]![1][0]).toBe(DRIVER_ID);
+    expect(statements().find(([sql]) => sql.includes("update drivers"))![1][0]).toBe(DRIVER_ID);
   });
 
   it("clears the driver's PIN lockout, for the name and for every address", async () => {

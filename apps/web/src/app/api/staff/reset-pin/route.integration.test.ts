@@ -63,10 +63,11 @@ async function seedLap(rigId: string, driverId: string): Promise<void> {
   );
 }
 
-function signInWith(displayName: string, pin: string) {
+function signInWith(displayName: string, pin: string, address?: string) {
   return signIn(
     new Request("http://localhost/api/auth/login", {
       method: "POST",
+      headers: address ? { "x-forwarded-for": address } : {},
       body: JSON.stringify({ displayName, pin }),
     }),
   );
@@ -221,6 +222,66 @@ describeDb("POST /api/staff/reset-pin against real Postgres", () => {
     expect(response.status).toBe(400);
     expect((await signInWith("chuy", "1111")).status).toBe(200);
     expect(await auditRows()).toHaveLength(0);
+  });
+
+  it("waits for a sign-in try's counts before it takes the racer's row", async () => {
+    staffUser = await seedStaff();
+    const chuy = await seedRacer("chuy", "1111");
+    await signInWith("chuy", "2222");
+
+    const signInTry = await testDb().connect();
+    let resetting: Promise<Response> | undefined;
+    try {
+      await signInTry.query("begin");
+      await signInTry.query("select 1 from pin_attempts where driver_id = $1 for update", [chuy]);
+      resetting = reset(chuy, "4321");
+      await vi.waitFor(async () => {
+        const { rows } = await testDb().query(
+          `select 1 from pg_stat_activity
+           where datname = current_database() and wait_event_type = 'Lock'`,
+        );
+        expect(rows).toHaveLength(1);
+      }, 5000);
+
+      // A counted try takes the racer's row last. If the waiting reset already
+      // held it, the two would be waiting on each other.
+      await signInTry.query("select 1 from drivers where id = $1 for update nowait", [chuy]);
+    } finally {
+      await signInTry.query("rollback");
+      signInTry.release();
+      await resetting;
+    }
+    expect((await resetting)!.status).toBe(200);
+  });
+
+  it("answers a reset and sign-in tries made at the same moment", async () => {
+    staffUser = await seedStaff();
+    const chuy = await seedRacer("chuy", "1111");
+    // Without the hashing work, so the statements of each round overlap.
+    const newHash = bcrypt.hashSync("4321", 4);
+    const hash = vi.spyOn(bcrypt, "hash").mockResolvedValue(newHash as never);
+    const compare = vi.spyOn(bcrypt, "compare").mockResolvedValue(false as never);
+
+    try {
+      for (let round = 0; round < 40; round += 1) {
+        // The name already has a count and the other addresses have none.
+        await signInWith("chuy", "2222", `10.3.0.${round + 1}`);
+        const [resetAnswer, ...tries] = await Promise.all([
+          reset(chuy, "4321"),
+          ...Array.from({ length: 10 }, async (_, index) => {
+            await new Promise((resolve) => setTimeout(resolve, index));
+            return signInWith("chuy", "2222", `10.2.${round}.${index + 1}`);
+          }),
+        ]);
+
+        expect(resetAnswer.status).toBe(200);
+        expect(tries.map((answer) => answer.status)).toEqual(tries.map(() => 401));
+      }
+    } finally {
+      hash.mockRestore();
+      compare.mockRestore();
+    }
+    expect((await signInWith("chuy", "4321", "10.3.1.1")).status).toBe(200);
   });
 
   it("finds the racer by part of their name, whatever the case, with their laps and lockout", async () => {
