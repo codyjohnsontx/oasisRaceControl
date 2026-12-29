@@ -303,8 +303,8 @@ export function TvScreen({ initialFeed, mode, hostLogo }: Props) {
       // panned by hand, and a browser honours the list's `touch-action` only
       // if no ancestor forbids that gesture, so there the lock keeps zoom out
       // but lets vertical panning through (`tv-screen.test.tsx` pins both).
-      // `data-tv-mode` is what hides the app-wide Screens menu on the event
-      // view (`globals.css`).
+      // `data-tv-mode` is what hides the app-wide Screens menu: on the event
+      // view always, on the rotation at phone widths (`globals.css`).
       data-tv-mode={mode}
       className={`tv-scale relative flex h-dvh ${
         mode === "event" ? "touch-pan-y" : "touch-none"
