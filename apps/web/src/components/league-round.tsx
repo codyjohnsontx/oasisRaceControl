@@ -404,9 +404,7 @@ function DriverLaps({
           return (
             <li
               key={lap.id}
-              className={`relative flex items-center gap-2 border-t border-edge/60 first:border-t-0 py-1.5 ${
-                lap.is_valid ? "" : "opacity-55"
-              }`}
+              className="relative flex items-center gap-2 border-t border-edge/60 first:border-t-0 py-1.5"
             >
               {lap.is_valid && (
                 <span
@@ -417,12 +415,14 @@ function DriverLaps({
                   style={{ width: `${barPct}%` }}
                 />
               )}
-              <span className="laptime relative w-7 text-xs text-muted">
+              <span
+                className={`laptime relative w-7 text-xs text-muted ${lap.is_valid ? "" : "opacity-55"}`}
+              >
                 {lap.lap_number ?? index + 1}
               </span>
               <span
                 className={`laptime relative w-[4.6rem] text-right text-sm font-bold ${
-                  isBest ? "text-valid" : ""
+                  isBest ? "text-valid" : lap.is_valid ? "" : "opacity-55"
                 }`}
               >
                 {formatLapTime(lap.lap_time_ms)}
@@ -440,9 +440,12 @@ function DriverLaps({
                       </span>
                     )}
               </span>
-              <span className="laptime relative w-[4.2rem] text-right text-xs text-muted">
-                {lap.is_valid && deficit !== null ? formatGap(deficit) : ""}
-              </span>
+              {/* No gap for a lap that did not count, so its reason gets the room. */}
+              {lap.is_valid && (
+                <span className="laptime relative w-[4.2rem] text-right text-xs text-muted">
+                  {deficit !== null ? formatGap(deficit) : ""}
+                </span>
+              )}
             </li>
           );
         })}
