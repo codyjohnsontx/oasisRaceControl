@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatLapTime } from "@/lib/time";
+import { describeInvalidReason } from "@/lib/invalid-reason";
 import { StaffLeaguePanel, type StaffLeagueProps } from "@/components/staff-league-panel";
 import { StaffPinReset, type PinResetTarget } from "@/components/staff-pin-reset";
 import { UnclaimedLaps } from "@/components/unclaimed-laps";
@@ -50,7 +51,7 @@ function agentStatus(lastSeenAt: string | null): "online" | "offline" {
 export function StaffDashboard({
   staffName,
   rigs,
-  laps,
+  laps: storedLaps,
   boardLinks,
   unattributedLaps,
   unattributedLapTotal,
@@ -66,6 +67,11 @@ export function StaffDashboard({
   league: StaffLeagueProps;
 }) {
   const router = useRouter();
+  // Worded here, once, so nothing below can print the stored code.
+  const laps = storedLaps.map((lap) => ({
+    ...lap,
+    invalid_reason: lap.is_valid ? null : describeInvalidReason(lap.invalid_reason).short,
+  }));
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pinTarget, setPinTarget] = useState<{ driver: PinResetTarget; seq: number } | null>(
     null,

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { formatGap, formatLapTime } from "@/lib/time";
 import {
   comboLabel,
-  invalidReasonLabel,
   MAX_ROUND_DRIVERS,
   ROUND_LAP_CAP,
   roundLabel,
@@ -13,6 +12,7 @@ import {
   type RoundLap,
   type RoundResult,
 } from "@/lib/league";
+import { describeInvalidReason } from "@/lib/invalid-reason";
 import { isFastestQualifier, QUALIFYING_BONUS_POINTS } from "@/lib/league-scoring";
 import { useVisiblePoll } from "@/components/use-visible-poll";
 
@@ -404,9 +404,7 @@ function DriverLaps({
           return (
             <li
               key={lap.id}
-              className={`relative flex items-center gap-2 border-t border-edge/60 first:border-t-0 py-1.5 ${
-                lap.is_valid ? "" : "opacity-55"
-              }`}
+              className="relative flex items-center gap-2 border-t border-edge/60 first:border-t-0 py-1.5"
             >
               {lap.is_valid && (
                 <span
@@ -417,12 +415,14 @@ function DriverLaps({
                   style={{ width: `${barPct}%` }}
                 />
               )}
-              <span className="laptime relative w-7 text-xs text-muted">
+              <span
+                className={`laptime relative w-7 text-xs text-muted ${lap.is_valid ? "" : "opacity-55"}`}
+              >
                 {lap.lap_number ?? index + 1}
               </span>
               <span
                 className={`laptime relative w-[4.6rem] text-right text-sm font-bold ${
-                  isBest ? "text-valid" : ""
+                  isBest ? "text-valid" : lap.is_valid ? "" : "opacity-55"
                 }`}
               >
                 {formatLapTime(lap.lap_time_ms)}
@@ -436,13 +436,16 @@ function DriverLaps({
                     )
                   : (
                       <span className="text-invalid text-[10px] font-bold uppercase tracking-[0.12em]">
-                        {invalidReasonLabel(lap.invalid_reason)}
+                        {describeInvalidReason(lap.invalid_reason).short}
                       </span>
                     )}
               </span>
-              <span className="laptime relative w-[4.2rem] text-right text-xs text-muted">
-                {lap.is_valid && deficit !== null ? formatGap(deficit) : ""}
-              </span>
+              {/* No gap for a lap that did not count, so its reason gets the room. */}
+              {lap.is_valid && (
+                <span className="laptime relative w-[4.2rem] text-right text-xs text-muted">
+                  {deficit !== null ? formatGap(deficit) : ""}
+                </span>
+              )}
             </li>
           );
         })}
