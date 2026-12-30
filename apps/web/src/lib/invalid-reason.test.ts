@@ -1,36 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { INVALID_REASONS, describeInvalidReason } from "./invalid-reason";
 
-const MIGRATIONS = resolve(__dirname, "../../../../db/migrations");
-
-/** Every label the migrations put in the database's `invalid_reason` enum. */
-function databaseReasons(): string[] {
-  const sql = readdirSync(MIGRATIONS)
-    .filter((file) => file.endsWith(".sql"))
-    .sort()
-    .map((file) => readFileSync(resolve(MIGRATIONS, file), "utf8"))
-    .join("\n");
-  const created = sql.match(/create type invalid_reason as enum \(([^)]*)\)/)?.[1] ?? "";
-  return [
-    ...[...created.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]),
-    ...[
-      ...sql.matchAll(/alter type invalid_reason add value (?:if not exists )?'([A-Z_]+)'/g),
-    ].map((m) => m[1]),
-  ];
-}
-
 const GENERAL = { sentence: "This lap did not count", short: "Did not count" };
 
+// That the list is exactly the database's enum is checked against a real one,
+// in app/api/agent/events/route.integration.test.ts.
 describe("describeInvalidReason", () => {
-  it("covers exactly the reasons the database allows", () => {
-    const allowed = databaseReasons();
-    expect(allowed).toContain("OFF_TRACK");
-    expect(allowed).toContain("UNATTRIBUTED");
-    expect([...INVALID_REASONS].sort()).toEqual(allowed.sort());
-  });
-
   it("words every reason, and none of them as a code", () => {
     for (const reason of INVALID_REASONS) {
       const words = describeInvalidReason(reason);

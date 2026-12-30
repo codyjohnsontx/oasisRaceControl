@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "./route";
+import { INVALID_REASONS } from "@/lib/invalid-reason";
 import { UNATTRIBUTED_CAUSES } from "@/lib/unattributed-cause";
 import {
   assignmentRows,
@@ -722,6 +723,13 @@ describeDb("POST /api/agent/events against real Postgres", () => {
       "select enum_range(null::unattributed_cause)::text[] as labels",
     );
     expect(rows[0]!.labels).toEqual([...UNATTRIBUTED_CAUSES]);
+  });
+
+  it("has words for exactly the invalid reasons the database allows", async () => {
+    const { rows } = await testDb().query<{ labels: string[] }>(
+      "select enum_range(null::invalid_reason)::text[] as labels",
+    );
+    expect([...INVALID_REASONS].sort()).toEqual(rows[0]!.labels.sort());
   });
 
   it("judges each entry in a batch on its own window, even sharing an event_id", async () => {
