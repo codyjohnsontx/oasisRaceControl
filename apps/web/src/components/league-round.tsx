@@ -5,7 +5,6 @@ import Link from "next/link";
 import { formatGap, formatLapTime } from "@/lib/time";
 import {
   comboLabel,
-  invalidReasonLabel,
   MAX_ROUND_DRIVERS,
   ROUND_LAP_CAP,
   roundLabel,
@@ -13,6 +12,7 @@ import {
   type RoundLap,
   type RoundResult,
 } from "@/lib/league";
+import { describeInvalidReason } from "@/lib/invalid-reason";
 import { isFastestQualifier, QUALIFYING_BONUS_POINTS } from "@/lib/league-scoring";
 import { useVisiblePoll } from "@/components/use-visible-poll";
 
@@ -436,7 +436,7 @@ function DriverLaps({
                     )
                   : (
                       <span className="text-invalid text-[10px] font-bold uppercase tracking-[0.12em]">
-                        {invalidReasonLabel(lap.invalid_reason)}
+                        {describeInvalidReason(lap.invalid_reason).short}
                       </span>
                     )}
               </span>
