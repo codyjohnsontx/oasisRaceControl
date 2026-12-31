@@ -37,11 +37,15 @@ function normalizeRound(row: RawRound): LeagueRound {
   };
 }
 
-/** Tonight's round, if staff have one open. At most one exists venue-wide
- *  (enforced by the one_open_round_venue_wide index). */
-export async function getOpenRound(): Promise<LeagueRound | null> {
+/** Tonight's round, if staff have one open. At most one exists in the whole
+ *  database (enforced by the one_open_round_venue_wide index). Staff surfaces pass the
+ *  staff member's venue and see only a round of its own league; the public
+ *  ones pass nothing. */
+export async function getOpenRound(venueId?: string): Promise<LeagueRound | null> {
   const row = await queryOne<RawRound>(
-    `select ${ROUND_COLUMNS} ${ROUND_FROM} where r.closed_at is null`,
+    `select ${ROUND_COLUMNS} ${ROUND_FROM}
+     where r.closed_at is null and ($1::uuid is null or lg.venue_id = $1)`,
+    [venueId ?? null],
   );
   return row ? normalizeRound(row) : null;
 }
@@ -54,18 +58,20 @@ export async function getRound(roundId: string): Promise<LeagueRound | null> {
   return row ? normalizeRound(row) : null;
 }
 
-/** The season currently running (the one league's open season), or null before
- *  staff have ever opened a round. */
-export async function getActiveSeason(): Promise<LeagueSeason | null> {
+/** The season currently running, or null before staff have ever opened a round.
+ *  `venueId` as for getOpenRound; without it, the latest-started open season of
+ *  any venue's league. */
+export async function getActiveSeason(venueId?: string): Promise<LeagueSeason | null> {
   return queryOne<LeagueSeason>(
     `select s.id, s.league_id, lg.name as league_name, s.name,
             to_char(s.started_on, 'YYYY-MM-DD') as started_on,
             to_char(s.ended_on, 'YYYY-MM-DD') as ended_on
      from league_seasons s
      join leagues lg on lg.id = s.league_id
-     where s.ended_on is null
+     where s.ended_on is null and ($1::uuid is null or lg.venue_id = $1)
      order by s.started_on desc, s.created_at desc
      limit 1`,
+    [venueId ?? null],
   );
 }
 
@@ -338,8 +344,15 @@ const FEATURED_COMBO_UPSERT = `insert into featured_combos
         car_name = excluded.car_name,
         incident_limit = excluded.incident_limit`;
 
+/** The season running in a venue's league ($1), locked against a concurrent roll. */
+const LOCK_OPEN_SEASON = `select id, league_id, name from league_seasons
+  where ended_on is null and league_id in (select id from leagues where venue_id = $1)
+  order by started_on desc, created_at desc
+  limit 1
+  for update`;
+
 /**
- * The season new rounds land in, creating the league and season on first use.
+ * The season a venue's new rounds land in, creating its league and season on first use.
  * Staff never have to set up a league before opening round one; renaming
  * either row afterwards is a normal update.
  *
@@ -349,29 +362,26 @@ const FEATURED_COMBO_UPSERT = `insert into featured_combos
  * insert the round. The loser's whole transaction rolls back, so it leaves no
  * orphan league or season behind for getActiveSeason() to find later.
  */
-async function ensureOpenSeasonTx(client: PoolClient): Promise<{ id: string }> {
+async function ensureOpenSeasonTx(client: PoolClient, venueId: string): Promise<{ id: string }> {
   // `for update`, matching rollLeagueSeason's own lock, so opening a round and
   // rolling the month serialize instead of interleaving. Without it, opening a
   // round could read the season a concurrent roll was in the middle of ending
   // and attach tonight's round to a closed month, where /league would never
   // show it. Blocking here means we re-read after the roll commits and find
   // either its new season or none.
-  const open = await client.query<{ id: string }>(
-    `select id from league_seasons where ended_on is null
-     order by started_on desc, created_at desc limit 1
-     for update`,
-  );
+  const open = await client.query<{ id: string }>(LOCK_OPEN_SEASON, [venueId]);
   if (open.rows[0]) return open.rows[0];
 
   const league = await client.query<{ id: string }>(
-    "select id from leagues order by created_at asc limit 1",
+    "select id from leagues where venue_id = $1 order by created_at asc limit 1",
+    [venueId],
   );
   const leagueId =
     league.rows[0]?.id ??
     (
       await client.query<{ id: string }>(
-        "insert into leagues (name) values ($1) returning id",
-        ["Wednesday Night League"],
+        "insert into leagues (name, venue_id) values ($1, $2) returning id",
+        ["Wednesday Night League", venueId],
       )
     ).rows[0].id;
 
@@ -394,18 +404,14 @@ async function ensureOpenSeasonTx(client: PoolClient): Promise<{ id: string }> {
   } catch (error) {
     if (constraintName(error) !== "one_open_season_per_league") throw error;
     await client.query("rollback to savepoint ensure_open_season");
-    const raced = await client.query<{ id: string }>(
-      `select id from league_seasons where ended_on is null
-       order by started_on desc, created_at desc limit 1
-       for update`,
-    );
+    const raced = await client.query<{ id: string }>(LOCK_OPEN_SEASON, [venueId]);
     if (!raced.rows[0]) throw error;
     return raced.rows[0];
   }
 }
 
 /**
- * End the season that is running and start the next one, in one transaction so
+ * End the season a venue is running and start its next one, in one transaction so
  * the venue is never left with no open season for rounds to land in.
  *
  * A season is a calendar month, so this is a routine monthly job for whoever is
@@ -416,7 +422,7 @@ async function ensureOpenSeasonTx(client: PoolClient): Promise<{ id: string }> {
  * Refuses while a round is open rather than orphaning tonight's round in a
  * season the standings no longer show.
  */
-export async function rollLeagueSeason(): Promise<
+export async function rollLeagueSeason(venueId: string): Promise<
   | { status: "rolled"; endedSeasonId: string; endedSeasonName: string; seasonId: string; seasonName: string }
   | { status: "round_open"; roundId: string }
   | { status: "no_season" }
@@ -427,17 +433,17 @@ export async function rollLeagueSeason(): Promise<
     // second transaction re-checks `ended_on is null` after taking the lock and
     // comes back empty.
     const current = await client.query<{ id: string; league_id: string; name: string }>(
-      `select id, league_id, name from league_seasons
-       where ended_on is null
-       order by started_on desc, created_at desc
-       limit 1
-       for update`,
+      LOCK_OPEN_SEASON,
+      [venueId],
     );
     const season = current.rows[0];
     if (!season) return { status: "no_season" as const };
 
     const open = await client.query<{ id: string }>(
-      "select id from league_rounds where closed_at is null limit 1",
+      `select r.id from league_rounds r join league_seasons s on s.id = r.season_id
+       where r.closed_at is null and s.league_id = $1
+       limit 1`,
+      [season.league_id],
     );
     if (open.rows[0]) {
       return { status: "round_open" as const, roundId: open.rows[0].id };
@@ -471,6 +477,7 @@ export async function rollLeagueSeason(): Promise<
  * WRONG_CAR while the 409 guard blocked staff from reopening it.
  */
 export async function openLeagueRound(input: {
+  venueId: string;
   name: string | null;
   trackName: string;
   trackConfig: string | null;
@@ -478,7 +485,7 @@ export async function openLeagueRound(input: {
   incidentLimit: number;
 }): Promise<{ id: string; roundNumber: number; seasonId: string }> {
   return withTransaction(async (client) => {
-    const season = await ensureOpenSeasonTx(client);
+    const season = await ensureOpenSeasonTx(client, input.venueId);
 
     const inserted = await client.query<{
       id: string;

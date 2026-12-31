@@ -12,6 +12,8 @@ const runMonitor = vi.fn();
 const scheduleDiagnoses = vi.fn();
 
 vi.mock("@/lib/staff", () => ({ getStaffUser: () => getStaffUser() }));
+// Whose monitor it is belongs to venue-scope.integration.test.ts.
+vi.mock("@/lib/staff-venue", () => ({ staffCanUseMonitor: async () => true }));
 vi.mock("@/lib/monitor/run", () => ({
   runMonitor: () => runMonitor(),
   scheduleDiagnoses: () => scheduleDiagnoses(),

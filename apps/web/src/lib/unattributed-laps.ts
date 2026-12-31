@@ -1,4 +1,6 @@
 import { query } from "@/lib/db";
+import { inVenueSql, venueParams } from "@/lib/staff-venue";
+import type { StaffUser } from "@/lib/staff";
 import type { UnattributedCause } from "@/lib/unattributed-cause";
 
 /** A lap the system could not credit to anyone. `attributeLap`
@@ -38,7 +40,7 @@ const UNATTRIBUTED_LAP_WINDOW = "7 days";
 
 /**
  * The last {@link UNATTRIBUTED_LAP_WINDOW} of unclaimed laps, plus how many the
- * window actually holds.
+ * window actually holds, on the rigs `staff` may see (lib/staff-venue.ts).
  *
  * One query, so the count and the list can never disagree: `count(*) over ()`
  * is evaluated over the full filtered set before `limit` cuts it, which means
@@ -47,7 +49,9 @@ const UNATTRIBUTED_LAP_WINDOW = "7 days";
  * and a count that does not match the list it labels is worse than no count -
  * it looks precise.
  */
-export async function listUnattributedLaps(): Promise<UnattributedLaps> {
+export async function listUnattributedLaps(
+  staff: Pick<StaffUser, "venueId" | "isNetworkAdmin">,
+): Promise<UnattributedLaps> {
   const rows = await query<UnattributedLapRow & { total_count: number }>(
     `select l.id, l.lap_time_ms, l.track_name, l.track_config, l.car_name,
             l.completed_at, r.rig_number, l.unattributed_cause,
@@ -56,9 +60,10 @@ export async function listUnattributedLaps(): Promise<UnattributedLaps> {
      join rigs r on r.id = l.rig_id
      where l.driver_id is null
        and l.completed_at > now() - $1::interval
+       and ${inVenueSql("r.venue_id", 3)}
      order by l.completed_at desc
      limit $2`,
-    [UNATTRIBUTED_LAP_WINDOW, UNATTRIBUTED_LAP_LIMIT],
+    [UNATTRIBUTED_LAP_WINDOW, UNATTRIBUTED_LAP_LIMIT, ...venueParams(staff)],
   );
 
   return { laps: rows, total: rows[0]?.total_count ?? 0 };

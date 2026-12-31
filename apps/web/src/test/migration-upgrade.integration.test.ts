@@ -154,3 +154,84 @@ describeDb("0004_unattributed_cause on a database already at 0003", () => {
     ]);
   });
 });
+
+describeDb("0012_staff_venue_scope on a database with live staff rows", () => {
+  const UPGRADE = "0012_staff_venue_scope.sql";
+  const DATABASE = `${SCRATCH_DB}_0012`;
+  let admin: Client;
+  let db: Client;
+
+  beforeAll(async () => {
+    const serverUrl = safeTestDatabaseUrl()!;
+    admin = new Client({ connectionString: withDatabase(serverUrl, "postgres") });
+    await admin.connect();
+    await admin.query(`drop database if exists ${DATABASE} with (force)`);
+    await admin.query(`create database ${DATABASE}`);
+    db = new Client({ connectionString: withDatabase(serverUrl, DATABASE) });
+    await db.connect();
+    for (const file of migrationsBefore(UPGRADE)) await apply(db, file);
+
+    await db.query(`
+      insert into staff_users (email, password_hash, display_name)
+        values ('one@example.com', 'hash-one', 'One'), ('two@example.com', 'hash-two', 'Two');
+      insert into rigs (rig_number, display_name) values (1, 'Rig 01'), (2, 'Rig 02');
+      insert into leagues (name) values ('Wednesday Night League');
+    `);
+    await apply(db, UPGRADE);
+  });
+
+  afterAll(async () => {
+    await db?.end();
+    await admin?.query(`drop database if exists ${DATABASE} with (force)`);
+    await admin?.end();
+  });
+
+  it("puts every row at the one venue, keeps the sign-ins and makes nobody a network admin", async () => {
+    const { rows } = await db.query(
+      `select s.email::text, s.password_hash, s.is_network_admin, v.name as venue
+       from staff_users s join venues v on v.id = s.venue_id order by s.email`,
+    );
+    expect(rows).toEqual([
+      { email: "one@example.com", password_hash: "hash-one", is_network_admin: false, venue: "Oasis Sim Racing" },
+      { email: "two@example.com", password_hash: "hash-two", is_network_admin: false, venue: "Oasis Sim Racing" },
+    ]);
+    const { rows: [placed] } = await db.query(
+      `select (select count(*) from venues)::int as venues,
+              (select count(*) from rigs where venue_id is not null)::int as rigs,
+              (select count(*) from leagues where venue_id is not null)::int as leagues,
+              (select count(*) from monitor_state where venue_id is not null)::int as monitors`,
+    );
+    expect(placed).toEqual({ venues: 1, rigs: 2, leagues: 1, monitors: 1 });
+  });
+
+  it("takes inserts that name no venue while there is one, and refuses them once there are two", async () => {
+    // What the previous deployment, the seed and the documented SQL write.
+    const addStaff = (email: string) =>
+      db.query("insert into staff_users (email, password_hash, display_name) values ($1, 'x', 'New')", [email]);
+    const addRig = (rigNumber: number) =>
+      db.query("insert into rigs (rig_number, display_name) values ($1, 'New')", [rigNumber]);
+    await addStaff("three@example.com");
+    await addRig(3);
+    await db.query("insert into leagues (name) values ('Another')");
+
+    await db.query("insert into venues (name) values ('Second Venue')");
+    const refused = { code: "23502", column: "venue_id" };
+    await expect(addStaff("four@example.com")).rejects.toMatchObject(refused);
+    await expect(addRig(4)).rejects.toMatchObject(refused);
+    await expect(db.query("insert into leagues (name) values ('Third')")).rejects.toMatchObject(refused);
+    // The evaluator recreates this row; it must be able to, whatever the venues.
+    await db.query("delete from monitor_state");
+    await db.query("insert into monitor_state (id) values (1)");
+  });
+
+  it("passes the read-only verify the owner runs after hand-applying it", async () => {
+    await db.query(
+      `create table schema_migrations (version text primary key);
+       insert into schema_migrations values ('${UPGRADE}')`,
+    );
+    const verify = readFileSync(join(MIGRATIONS_DIR, "..", "verify", UPGRADE), "utf8");
+    const { rows } = await db.query<{ check_name: string; ok: boolean }>(verify);
+    expect(rows).toHaveLength(6);
+    expect(rows.filter((check) => !check.ok)).toEqual([]);
+  });
+});

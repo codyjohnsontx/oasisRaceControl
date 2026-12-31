@@ -2,6 +2,7 @@ import { refuseCrossOriginRequest } from "@/lib/http";
 import { postDiscord } from "@/lib/monitor/discord";
 import { noteMessage } from "@/lib/monitor/messages";
 import { getStaffUser } from "@/lib/staff";
+import { staffCanUseMonitor } from "@/lib/staff-venue";
 
 /**
  * "Send test message to Discord" on the staff Rig health page: proves the
@@ -18,6 +19,15 @@ export async function POST(request: Request) {
 
   const staff = await getStaffUser();
   if (!staff) return Response.json({ error: "forbidden" }, { status: 403 });
+
+  try {
+    if (!(await staffCanUseMonitor(staff))) {
+      return Response.json({ error: "not_found" }, { status: 404 });
+    }
+  } catch (error) {
+    console.error("[staff/monitor/test-message] venue check failed", (error as Error).message);
+    return Response.json({ error: "server_error" }, { status: 500 });
+  }
 
   const result = await postDiscord(noteMessage(`🔧 Test message from /staff/rigs by ${staff.displayName}`));
   switch (result.status) {

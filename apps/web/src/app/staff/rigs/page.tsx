@@ -16,6 +16,7 @@ import {
 } from "@/lib/monitor/store";
 import { withTransaction } from "@/lib/db";
 import { getStaffUser } from "@/lib/staff";
+import { staffCanUseMonitor } from "@/lib/staff-venue";
 
 /**
  * Rig health: one tile per rig, event mode, and the monitor's alerts. It reads
@@ -28,6 +29,8 @@ import { getStaffUser } from "@/lib/staff";
 export default async function RigHealthPage() {
   const staff = await getStaffUser();
   if (!staff) redirect("/staff/login");
+  // Staff of a venue the monitor does not serve have no rig health to see.
+  if (!(await staffCanUseMonitor(staff))) redirect("/staff");
 
   // Failures throw to the error boundary: an empty page that is really a
   // failed query would read as a venue with nothing wrong. One read-only

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { parseJsonBody, refuseCrossOriginRequest } from "@/lib/http";
 import { saveRaceResult } from "@/lib/race-results";
 import { getStaffUser, writeAudit } from "@/lib/staff";
+import { staffCanReach } from "@/lib/staff-venue";
 
 /** More than a hosted iRacing session holds, so any real race fits. */
 const MAX_ENTRANTS = 64;
@@ -39,6 +40,10 @@ export async function POST(request: Request) {
   if (input instanceof Response) return input;
 
   try {
+    if (!(await staffCanReach(staff, "round", input.roundId))) {
+      return Response.json({ error: "not_open" }, { status: 404 });
+    }
+
     const saved = await saveRaceResult(input.roundId, input.finishers, input.dnf, input.capturedThrough);
     if (saved.status === "not_open") {
       return Response.json({ error: "not_open" }, { status: 404 });

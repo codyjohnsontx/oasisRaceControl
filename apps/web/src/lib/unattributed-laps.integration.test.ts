@@ -8,8 +8,10 @@ import {
   resetDb,
   seedDriver,
   seedRig,
+  seedStaff,
   testDb,
 } from "@/test/db";
+import type { StaffUser } from "@/lib/staff";
 
 /**
  * `/staff` is the only surface that opens the unattributed bucket, so what this
@@ -41,18 +43,22 @@ async function seedUnattributedLaps(
 }
 
 describeDb("listUnattributedLaps", () => {
-  beforeEach(resetDb);
+  let staff: StaffUser;
+  beforeEach(async () => {
+    await resetDb();
+    staff = await seedStaff("Counter Staff");
+  });
   afterAll(closeTestDb);
 
   it("reports nothing when no lap is unclaimed", async () => {
-    await expect(listUnattributedLaps()).resolves.toEqual({ laps: [], total: 0 });
+    await expect(listUnattributedLaps(staff)).resolves.toEqual({ laps: [], total: 0 });
   });
 
   it("caps the list but counts every unclaimed lap in the window", async () => {
     const rig = await seedRig(1);
     await seedUnattributedLaps(rig.id, 32);
 
-    const { laps, total } = await listUnattributedLaps();
+    const { laps, total } = await listUnattributedLaps(staff);
 
     expect(laps).toHaveLength(30);
     expect(total).toBe(32);
@@ -65,7 +71,7 @@ describeDb("listUnattributedLaps", () => {
     const rig = await seedRig(1);
     await seedUnattributedLaps(rig.id, 3);
 
-    const { laps, total } = await listUnattributedLaps();
+    const { laps, total } = await listUnattributedLaps(staff);
 
     expect(laps).toHaveLength(3);
     expect(total).toBe(3);
@@ -78,7 +84,7 @@ describeDb("listUnattributedLaps", () => {
       await seedUnattributedLaps(rig.id, 1, { cause, minutesAgo: 10 - index });
     }
 
-    const { laps } = await listUnattributedLaps();
+    const { laps } = await listUnattributedLaps(staff);
 
     // The row says why, in the enum's own label; wording it is the screen's job.
     expect(laps.map((lap) => lap.unattributed_cause)).toEqual(
@@ -102,7 +108,7 @@ describeDb("listUnattributedLaps", () => {
       [rig.id, assignmentId, driver.id],
     );
 
-    const { laps, total } = await listUnattributedLaps();
+    const { laps, total } = await listUnattributedLaps(staff);
 
     expect(laps).toHaveLength(1);
     expect(total).toBe(1);

@@ -4,6 +4,7 @@ import { refuseCrossOriginRequest } from "@/lib/http";
 import { scheduleMonitor } from "@/lib/monitor/run";
 import { nextVenueMidnightSql } from "@/lib/monitor/store";
 import { getStaffUser } from "@/lib/staff";
+import { staffCanUseMonitor } from "@/lib/staff-venue";
 
 /**
  * Staff's hand on event mode (docs/monitoring.md). `on` and `off` override
@@ -32,6 +33,10 @@ export async function POST(request: Request) {
   const override = input.mode === "auto" ? null : input.mode;
 
   try {
+    if (!(await staffCanUseMonitor(staff))) {
+      return Response.json({ error: "not_found" }, { status: 404 });
+    }
+
     const expiresAt = await withTransaction(async (client) => {
       const { rows } = await client.query<{ expires_at: Date | null }>(
         `insert into monitor_state (id, event_mode_override, override_set_by, override_expires_at)

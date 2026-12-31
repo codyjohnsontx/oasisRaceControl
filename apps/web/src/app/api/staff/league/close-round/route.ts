@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { closeLeagueRound } from "@/lib/league-queries";
 import { getStaffUser, writeAudit } from "@/lib/staff";
-import { parseJsonBody } from "@/lib/http";
+import { staffCanReach } from "@/lib/staff-venue";
+import { parseJsonBody, refuseCrossOriginRequest } from "@/lib/http";
 
 const body = z.object({ roundId: z.uuid() });
 
@@ -18,6 +19,9 @@ const body = z.object({ roundId: z.uuid() });
  * before league night - see closeLeagueRound.
  */
 export async function POST(request: Request) {
+  const refused = refuseCrossOriginRequest(request);
+  if (refused) return refused;
+
   const staff = await getStaffUser();
   if (!staff) return Response.json({ error: "forbidden" }, { status: 403 });
 
@@ -25,7 +29,9 @@ export async function POST(request: Request) {
   if (input instanceof Response) return input;
 
   try {
-    const round = await closeLeagueRound(input.roundId);
+    const round = (await staffCanReach(staff, "round", input.roundId))
+      ? await closeLeagueRound(input.roundId)
+      : null;
     if (!round) {
       return Response.json({ error: "not_open" }, { status: 404 });
     }

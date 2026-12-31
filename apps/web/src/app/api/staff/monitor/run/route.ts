@@ -1,6 +1,7 @@
 import { refuseCrossOriginRequest } from "@/lib/http";
 import { runMonitor, scheduleDiagnoses } from "@/lib/monitor/run";
 import { getStaffUser } from "@/lib/staff";
+import { staffCanUseMonitor } from "@/lib/staff-venue";
 
 /**
  * "Run checks now" on the staff Rig health page: one monitor evaluation, the
@@ -18,6 +19,10 @@ export async function POST(request: Request) {
   if (!staff) return Response.json({ error: "forbidden" }, { status: 403 });
 
   try {
+    if (!(await staffCanUseMonitor(staff))) {
+      return Response.json({ error: "not_found" }, { status: 404 });
+    }
+
     const run = await runMonitor();
     if (run.evaluated) scheduleDiagnoses();
     return Response.json(run);

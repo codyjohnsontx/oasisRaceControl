@@ -28,7 +28,12 @@ function get(name?: string) {
 beforeEach(() => {
   query.mockReset();
   getStaffUser.mockReset();
-  getStaffUser.mockResolvedValue({ userId: "staff-uuid", displayName: "Cody" });
+  getStaffUser.mockResolvedValue({
+    userId: "staff-uuid",
+    displayName: "Cody",
+    venueId: "venue-uuid",
+    isNetworkAdmin: false,
+  });
   query.mockResolvedValue([]);
 });
 
@@ -57,12 +62,12 @@ describe("GET /api/staff/drivers", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ drivers: [match] });
-    expect(query.mock.calls[0]![1]).toEqual(["%chuy%", "chuy"]);
+    expect(query.mock.calls[0]![1]).toEqual(["%chuy%", "chuy", false, "venue-uuid"]);
   });
 
   it("matches a typed LIKE wildcard literally", async () => {
     await GET(get("a_b%"));
 
-    expect(query.mock.calls[0]![1]).toEqual(["%a\\_b\\%%", "a_b%"]);
+    expect(query.mock.calls[0]![1]).toEqual(["%a\\_b\\%%", "a_b%", false, "venue-uuid"]);
   });
 });
