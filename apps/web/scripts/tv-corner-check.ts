@@ -15,10 +15,13 @@
  * to check the event view: it has one board, so the wait for a second is
  * skipped on its own.
  *
- * It also checks the app-wide Screens button: shown on the rotation, hidden
- * on the event view, where any visitor could tap it through to the staff
- * sign-in. That is the CSS rule in `globals.css` meeting the page's
- * `data-tv-mode`, which only a browser can evaluate.
+ * It also checks the app-wide Screens button: hidden on the event view, where
+ * any visitor could tap it through to the staff sign-in, and on the rotation
+ * shown from the `sm` breakpoint up and hidden below it, where it would cover
+ * the board on a phone. Those are the CSS rules in `globals.css` meeting the
+ * page's `data-tv-mode`, which only a browser can evaluate, so besides the
+ * viewport it was given it resizes to a phone and to both sides of the
+ * breakpoint, then back.
  *
  * Usage (server already running, see README):
  *   npx tsx scripts/tv-corner-check.ts [--url http://localhost:3000/tv]
@@ -42,6 +45,12 @@ const url = arg("url", "http://localhost:3000/tv");
 const [width, height] = arg("viewport", "1272x601").split("x").map(Number);
 const out = arg("out", `tv-corner-${width}x${height}.png`);
 const boards = Number(arg("boards", "2"));
+
+/**
+ * Below this width `/tv` shows no Screens button on either view: Tailwind's
+ * `sm` breakpoint, written as `width < 40rem` in `globals.css`.
+ */
+const SCREENS_BUTTON_MIN_WIDTH = 640;
 
 const overlaps = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -129,11 +138,25 @@ async function main() {
       throw new Error(`corner code opens ${scanned ?? "nothing readable"}, expected ${target}`);
     }
     console.log(`corner code opens: ${scanned}`);
-    const menuShown = await page.getByRole("button", { name: "Open screen menu" }).isVisible();
-    if (menuShown === eventView) {
-      throw new Error(`Screens button is ${menuShown ? "shown" : "hidden"} on the ${eventView ? "event view" : "rotation"}`);
+    // The given viewport first, then a phone and the two sides of the
+    // breakpoint, then back to the given one for the screenshots.
+    const sizes = [
+      { width, height },
+      { width: 390, height: 844 },
+      { width: SCREENS_BUTTON_MIN_WIDTH - 1, height },
+      { width: SCREENS_BUTTON_MIN_WIDTH, height },
+    ];
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      const expected = !eventView && size.width >= SCREENS_BUTTON_MIN_WIDTH;
+      const menuShown = await page.getByRole("button", { name: "Open screen menu" }).isVisible();
+      const where = `the ${eventView ? "event view" : "rotation"} at ${size.width}x${size.height}`;
+      if (menuShown !== expected) {
+        throw new Error(`Screens button is ${menuShown ? "shown" : "hidden"} on ${where}`);
+      }
+      console.log(`Screens button: ${menuShown ? "shown" : "hidden"} on ${where}`);
     }
-    console.log(`Screens button: ${menuShown ? "shown" : "hidden"}`);
+    await page.setViewportSize({ width, height });
     await page.screenshot({ path: out });
     console.log(`screenshot: ${out}`);
     // Later boards get the same name with their number before the extension.

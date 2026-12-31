@@ -10,7 +10,10 @@ import { renderToStaticMarkup } from "react-dom/server";
  * why this is pinned on the markup rather than trusted to a gesture test.
  *
  * The same `main` carries `data-tv-mode`, which is what hides the app-wide
- * Screens menu on the event view (`globals.css`, `nav-menu.test.tsx`).
+ * Screens menu (`globals.css`, `nav-menu.test.tsx`): the value `event` hides
+ * it on the event view at every width, and the attribute's presence, with
+ * either value, hides it below the `sm` breakpoint, where the button would
+ * cover the board on a phone.
  *
  * `next/image` is stubbed: the server render here has no Next runtime, and
  * the footer's images are not what is under test.
@@ -49,11 +52,11 @@ describe("TvScreen touch lock", () => {
 });
 
 describe("TvScreen Screens-menu marker", () => {
-  it("marks the event view, which hides the menu", () => {
+  it("marks the event view, which hides the menu at every width", () => {
     expect(renderMain("event").mode).toBe("event");
   });
 
-  it("marks the rotation as the rotation, which keeps the menu", () => {
+  it("marks the rotation as the rotation, which hides the menu only at phone widths", () => {
     expect(renderMain("rotation").mode).toBe("rotation");
   });
 });

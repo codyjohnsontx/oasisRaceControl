@@ -142,6 +142,20 @@ body:has([data-tv-mode="event"]) [data-screen-menu] {
   display: none;
 }
 
+/* /tv at phone widths: no Screens menu on either view. The board scales with
+   the screen and the button does not, so on a phone held upright the button
+   sits on the board's Lap and Gap column headings. Below Tailwind's `sm`
+   (40rem, the breakpoint the button's own classes use) it is hidden the same
+   way, off the same marker, so it is gone from the first paint. From `sm` up
+   the button clears the board and stays; nearly every phone turned sideways
+   is that wide, so there it comes back. `npm run tv:check` proves both sides
+   of the breakpoint in a browser. */
+@media (width < 40rem) {
+  body:has([data-tv-mode]) [data-screen-menu] {
+    display: none;
+  }
+}
+
 /* /tv slide timer: fills across the top edge over one board's hold. The
    component passes only the duration, as --tv-slide-duration, so the timing
    stays single-sourced from SLIDE_MS while the animation itself lives here. */

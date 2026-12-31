@@ -9,8 +9,8 @@ import { tvMode } from "@/lib/tv-rotation";
  * Last line of defence for the wall display. If anything on `/tv` throws hard
  * enough to unmount the rotation, nobody is standing there to press reload - so
  * this shows a title card and retries on its own, forever. It carries the
- * screen's `data-tv-mode`, so the event view keeps its Screens menu hidden
- * (`globals.css`) while it waits.
+ * screen's `data-tv-mode`, so the Screens menu stays hidden wherever the
+ * screen itself hides it (`globals.css`) while it waits.
  */
 const RETRY_MS = 10_000;
 

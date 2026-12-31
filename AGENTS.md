@@ -85,8 +85,10 @@ carries `data-tv-mode`, and a `body:has(...)` rule in `globals.css` sets the
 menu's `data-screen-menu` root to `display: none`. Do not make the menu read
 the query string instead: `useSearchParams` in the root layout needs a
 Suspense boundary that takes the menu out of every prerendered page's HTML.
-`npm run tv:check` fails if the button shows on the event view or not on the
-rotation.
+`npm run tv:check` fails if the button shows on the event view, or on the
+rotation shows below the `sm` breakpoint or is missing at or above it (a
+second `globals.css` rule hides it on either view at phone widths, where it
+covers the board).
 
 A board can also take the wall over rather than take a turn on it, without any
 engine change: renew the contract's `hold()` on every refresh while the takeover

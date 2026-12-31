@@ -86,12 +86,16 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Interview-ready screen index shared by every route in the application.
+ * The app-wide Screens menu: a floating button on every page that opens a
+ * side panel linking to each screen of the app.
  *
- * Every page renders it, the `/tv` event view included; that view hides it
- * with CSS (`data-screen-menu` in `globals.css`), because it runs on a touch
- * display the public walks up to at an off-site event and the index would
- * hand any visitor every other screen, the staff sign-in included.
+ * Every page renders it, `/tv` included, and `/tv` hides it with CSS
+ * (`data-screen-menu` in `globals.css`) in two cases. The event view hides it
+ * at every width, because it runs on a touch display the public walks up to
+ * at an off-site event and the menu would hand any visitor every other
+ * screen, the staff sign-in included. Both views hide it below the `sm`
+ * breakpoint, where the board has shrunk to the phone's width and the button
+ * would cover its column headings.
  */
 export function NavMenu() {
   const [open, setOpen] = useState(false);
@@ -204,7 +208,7 @@ export function NavMenu() {
               Screen index
             </h2>
             <p className="mt-1 text-sm text-muted">
-              Jump between interview demo surfaces.
+              Go to any screen in the app.
             </p>
           </div>
           <button
