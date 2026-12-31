@@ -129,8 +129,9 @@ export function StaffDashboard({
 
   return (
     // Below xl the floating Screens button reaches over the header's right end
-    // (the staff name), so the page starts under it - as /leaderboards does.
-    <main className="flex-1 flex flex-col gap-8 p-6 pt-20 xl:pt-6 max-w-5xl w-full mx-auto">
+    // (the staff name), so the page starts under it - as /leaderboards does,
+    // with 1rem of air the links in that corner get on top.
+    <main className="flex-1 flex flex-col gap-8 p-6 below-screens-button [--screens-button-gap:1rem] xl:pt-6 max-w-5xl w-full mx-auto">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-2xl font-black">Race Control — Staff</h1>
         <div className="flex items-center gap-4 whitespace-nowrap">

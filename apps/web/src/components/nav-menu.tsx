@@ -152,6 +152,9 @@ export function NavMenu() {
         aria-expanded={open}
         aria-controls={titleId}
         onClick={() => setOpen(true)}
+        // Its place and height here (top, right, h-11) are what the
+        // `below-screens-button` and `beside-screens-button` utilities in
+        // `globals.css` make room for; change them together.
         className={`group fixed right-3 top-3 z-[70] flex h-11 items-center gap-2 rounded-full border px-3.5 text-xs font-bold uppercase tracking-[0.14em] shadow-xl backdrop-blur-md transition duration-200 sm:right-5 sm:top-5 ${
           open
             ? "pointer-events-none translate-x-2 opacity-0"

@@ -195,6 +195,23 @@ fails if any name is truncated, the page scrolls sideways, anything covers
 the LEADERBOARDS heading, or the Screens button is missing. The server needs at
 least one lap so there is a board to show.
 
+`npm run screens:check` asks one question of every page that shows the
+floating Screens button, at 360, 390, 768, 1024 and 1440 wide: does the
+button's box cross the box of any link, button, field or heading where the
+page is first seen? A heading counts by its words, not by the box that runs
+on to the right edge after them. It lists each crossing by page, width and
+element and fails if there is one. `/me` is checked with an ordinary name and
+the two longest the sign-up takes, one of them a single 24-letter word, and
+there End session must also stay whole and on screen. It writes to the
+server's database - it registers those three drivers, checks each in on
+`--rig demo-rig-1` and ends the session -
+so run it against a development database with the seed's rig and staff
+sign-in, or pass `--rig`, `--staff-email` and `--staff-password`. The round
+page is checked only if a league round exists. `--shots <folder>` keeps a
+screenshot of every page at every width. CI does not run it, or any of the
+checks above: they need a running server and Google Chrome, and the workflow
+runs the unit and integration suites only.
+
 Demo: open `/r/demo-rig-1` on your phone (or localhost), check in as a guest, start `npm run fake-rig`, and watch laps land on `/me` and `/tv`. Check in **first**: like the real agent, the fake rig polls `GET /api/agent/assignment` and stamps each lap with the assignment that was open when it was driven, and the ingestion API attributes from that stamp rather than crediting the lap to whoever is checked in when it arrives (`docs/plan.md`, event model). Laps driven before you check in are stored *unattributed* - kept, unrankable, and listed on `/staff` under **Unclaimed laps**. They are never backfilled onto you once you do check in. Staff dashboard is at `/staff`. To try league night, open a round from `/staff` against the combo the fake rig drives, then watch `/league` and the round's page fill up.
 
 ## Building an unsigned spike test candidate
