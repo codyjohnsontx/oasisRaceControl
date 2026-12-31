@@ -186,7 +186,7 @@ public sealed class DriverCheckInClientTests
 
         var ex = await Assert.ThrowsAsync<CheckInRefusedException>(() => client.CheckInReturningAsync("Mike", "1234", CancellationToken.None));
 
-        Assert.Contains("locked after five wrong PINs", ex.Message);
+        Assert.Contains("locked after five wrong PINs - ask staff to reset your PIN, or try again after", ex.Message);
         Assert.Contains(DateTimeOffset.Parse("2026-09-27T18:15:00Z").ToLocalTime().ToString("HH:mm"), ex.Message);
         Assert.Equal(new[] { "/api/auth/login" }, Paths(backend));
     }

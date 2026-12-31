@@ -178,35 +178,6 @@ export function comboLabel(
 }
 
 /**
- * Customer-facing wording for why a lap doesn't count. The enum names are
- * written for staff and the audit log; a driver on their phone gets the short
- * version, and anything unmapped degrades to the enum with the underscores
- * taken out rather than to nothing.
- */
-// A Map, not an object: the lookup key is a database string, and a plain
-// object would resolve inherited keys like "constructor" to something that is
-// not a label at all.
-const INVALID_REASON_LABELS = new Map<string, string>([
-  ["INCIDENT_LIMIT_EXCEEDED", "incident"],
-  ["OFF_TRACK", "off track"],
-  ["PIT_LANE_LAP", "pit lap"],
-  ["INCOMPLETE_LAP", "incomplete"],
-  ["SESSION_RESET", "session reset"],
-  ["WRONG_TRACK_CONFIGURATION", "wrong layout"],
-  ["WRONG_CAR", "wrong car"],
-  ["WRONG_CAR_CLASS", "wrong class"],
-  ["WRONG_SETUP_MODE", "wrong setup"],
-  ["WRONG_CHALLENGE_CONFIGURATION", "wrong config"],
-  ["DUPLICATE_EVENT", "duplicate"],
-  ["MANUALLY_INVALIDATED", "voided by staff"],
-]);
-
-export function invalidReasonLabel(reason: string | null): string {
-  if (!reason) return "invalid";
-  return INVALID_REASON_LABELS.get(reason) ?? reason.replaceAll("_", " ").toLowerCase();
-}
-
-/**
  * Whether the round holds more laps than one unfiltered request returns.
  *
  * This is a different fact from the `truncated` a filtered getRoundLaps() call

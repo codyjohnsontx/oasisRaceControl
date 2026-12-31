@@ -1,4 +1,4 @@
-import type { LapCompletedEvent } from "./events";
+import { MIN_LAP_TIME_MS, type LapCompletedEvent } from "./events";
 
 export type FeaturedCombo = {
   track_name: string;
@@ -10,6 +10,7 @@ export type FeaturedCombo = {
 export type ValidityResult = {
   isValid: boolean;
   invalidReason:
+    | "INCOMPLETE_LAP"
     | "INCIDENT_LIMIT_EXCEEDED"
     | "WRONG_TRACK_CONFIGURATION"
     | "WRONG_CAR"
@@ -20,15 +21,20 @@ export type ValidityResult = {
  * Server-side lap validity, independent of whatever the agent claims.
  * Venue rule (discovery decision): clean laps only — any incident invalidates.
  * When a featured combo is set for tonight, laps on the wrong content are
- * stored but marked invalid so they never rank.
+ * stored but marked invalid so they never rank. A time under MIN_LAP_TIME_MS is
+ * no full lap of anything, so it is judged first, combo or not.
  */
 export function computeValidity(
   lap: Pick<
     LapCompletedEvent,
-    "trackName" | "trackConfig" | "carName" | "incidentDelta"
+    "trackName" | "trackConfig" | "carName" | "lapTimeMs" | "incidentDelta"
   >,
   combo: FeaturedCombo | null,
 ): ValidityResult {
+  if (lap.lapTimeMs < MIN_LAP_TIME_MS) {
+    return { isValid: false, invalidReason: "INCOMPLETE_LAP" };
+  }
+
   if (combo) {
     const mismatch = comboMismatch(combo, lap);
     if (mismatch) return { isValid: false, invalidReason: mismatch };
