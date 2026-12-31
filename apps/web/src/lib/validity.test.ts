@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MIN_LAP_TIME_MS } from "./events";
 import { computeValidity, type FeaturedCombo } from "./validity";
 
 const combo: FeaturedCombo = {
@@ -12,6 +13,7 @@ const cleanLap = {
   trackName: "Spa-Francorchamps",
   trackConfig: "Grand Prix Pits",
   carName: "Porsche 911 GT3 R",
+  lapTimeMs: 138_103,
   incidentDelta: 0,
 };
 
@@ -62,6 +64,22 @@ describe("computeValidity with a featured combo", () => {
         { ...combo, track_config: null },
       ).isValid,
     ).toBe(true);
+  });
+});
+
+describe("computeValidity on the minimum lap time", () => {
+  it.each([
+    ["with a featured combo", combo],
+    ["without one", null],
+  ])("counts a lap at the minimum and not one under it, %s", (_, featured) => {
+    expect(computeValidity({ ...cleanLap, lapTimeMs: MIN_LAP_TIME_MS }, featured)).toEqual({
+      isValid: true,
+      invalidReason: null,
+    });
+    expect(computeValidity({ ...cleanLap, lapTimeMs: MIN_LAP_TIME_MS - 1 }, featured)).toEqual({
+      isValid: false,
+      invalidReason: "INCOMPLETE_LAP",
+    });
   });
 });
 

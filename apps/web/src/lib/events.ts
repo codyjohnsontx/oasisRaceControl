@@ -31,6 +31,20 @@ import { z } from "zod";
  */
 export const MAX_LAP_TIME_MS = 30 * 60_000;
 
+/**
+ * Quickest `lapTimeMs` that can count: five seconds.
+ *
+ * Deliberately far below any real lap. Quarter-mile ovals (about 400 m) are
+ * among the shortest tracks there are, and five seconds round one would need an
+ * average near 290 km/h. One floor serves every track, so it catches a time
+ * that is no lap at all, not one that is merely too good for its circuit.
+ *
+ * Unlike the ceiling this is not a schema bound: a time under it is stored as
+ * an invalid lap (`computeValidity` in ./validity), because the agent sets a
+ * refused lap aside for good.
+ */
+export const MIN_LAP_TIME_MS = 5_000;
+
 /** The largest value a Postgres `int` column holds. A count past it is not a
  *  count, and letting it through would 500 the whole batch on insert. */
 const PG_INT_MAX = 2_147_483_647;
