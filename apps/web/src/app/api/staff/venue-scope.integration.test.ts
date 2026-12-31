@@ -189,7 +189,7 @@ async function call(route: string, body: object) {
 it("covers every staff route there is", () => {
   const routes = readdirSync(__dirname, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith("route.ts"))
-    .map((file) => file.replace(/\/route\.ts$/, ""));
+    .map((file) => file.replaceAll("\\", "/").replace(/\/route\.ts$/, ""));
   expect(routes.sort()).toEqual(
     [...Object.keys(TARGETED), ...Object.keys(MONITOR), ...OTHERS, ...SESSION].sort(),
   );
