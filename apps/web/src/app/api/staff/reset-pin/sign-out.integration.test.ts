@@ -229,6 +229,17 @@ describeDb("a driver's sign-ins when staff reset the PIN", () => {
     await expect(checkin.json()).resolves.toMatchObject({ status: "checked_in" });
   });
 
+  it("starts the laps page afresh when the next sign-in on the phone is another driver", async () => {
+    const chuy = await newDriver("Chuy", "1111");
+    const ana = await newDriver("Ana", "2222");
+
+    // The page is keyed by driver, so React does not carry one driver's laps
+    // over to the next.
+    expect((await on(chuy.phone, () => MePage())).key).toBe(chuy.id);
+    await signIn("Ana", "2222", chuy.phone);
+    expect((await on(chuy.phone, () => MePage())).key).toBe(ana.id);
+  });
+
   it("leaves another driver, and the staff member, signed in", async () => {
     const office = await staffBrowser();
     const chuy = await newDriver("chuy", "1111");

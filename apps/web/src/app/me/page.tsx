@@ -21,6 +21,7 @@ export default async function MePage() {
 
   return (
     <Portal
+      key={session.driverId}
       displayName={session.displayName}
       isGuest={session.isGuest}
       activeRigNumber={assignment?.rig_number ?? null}
