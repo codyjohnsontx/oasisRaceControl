@@ -94,7 +94,7 @@ FROM base AS tools-deps
 COPY apps/web/package-lock.json ./
 RUN npm install --no-save --no-audit --no-fund \
       $(node -e 'const l=require("./package-lock.json"); \
-        process.stdout.write(["pg","dotenv","zod","tsx"] \
+        process.stdout.write(["pg","dotenv","zod","tsx","bcryptjs"] \
           .map((n)=>{const p=l.packages["node_modules/"+n]; \
             if(!p) throw new Error(n+" is not in package-lock.json"); \
             return n+"@"+p.version;}).join(" "));')

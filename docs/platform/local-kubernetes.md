@@ -129,7 +129,7 @@ Opt-in leaves both untouched.
 is `next` plus its swc binaries, which no script in that image imports.
 `npm ci --omit=dev` does not help either - `next` is a runtime dependency of the
 app, and `tsx` is exactly what runs a `.ts` script. So the migrator installs
-only `pg`, `dotenv`, `zod` and `tsx`, at versions **read out of
+only `pg`, `dotenv`, `zod`, `tsx` and `bcryptjs`, at versions **read out of
 `package-lock.json`** rather than written into the Dockerfile, so the lockfile
 stays the single source of truth.
 

@@ -17,13 +17,20 @@
  * runs - production refuses, a preview warns, a local build without a database
  * skips. That decision is gateMode() in ./migrations, which documents why.
  *
+ * A production build is also refused while its database holds a value
+ * db/seed.sql publishes: the staff account, a rig key or an active check-in
+ * code. Preview and local builds are meant to run on the seed, so they are
+ * never asked.
+ *
  * READ ONLY. It never creates schema_migrations and never applies anything;
  * applying stays scripts/migrate.ts, run by a human against a named database.
  *
  * Usage: npm run db:check   (also runs as the first half of `npm run build`)
  */
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import bcrypt from "bcryptjs";
 import { Client } from "pg";
 import { config } from "dotenv";
 import {
@@ -31,6 +38,7 @@ import {
   describeError,
   describeTarget,
   gateMode,
+  isProductionBuild,
   migrationFiles,
   pendingMigrations,
   skipRequested,
@@ -61,11 +69,53 @@ function report(mode: GateMode, message: string): void {
   console.warn(`\n! ${message}\n`);
 }
 
+/** What db/seed.sql inserts. src/test/build-check.integration.test.ts loads that
+ *  file and fails if these fall behind it. */
+const SEED_STAFF_EMAIL = "staff@oasis.test";
+const SEED_STAFF_PASSWORD = "oasis-staff-demo";
+const SEED_RIG_KEYS = ["dev-rig-1-secret", "dev-rig-2-secret", "dev-rig-3-secret"];
+/** A pattern, because the seed makes one code for every rig it finds. */
+const SEED_CHECK_IN_CODE = "^demo-rig-[0-9]+$";
+
+/**
+ * The kinds of db/seed.sql value this database still accepts. Kinds only: a
+ * build log never carries a value. An inactive check-in code is not counted,
+ * because check-in already refuses it.
+ */
+async function seedValueKinds(client: Client): Promise<string[]> {
+  const kinds: string[] = [];
+
+  const staff = await client.query<{ seeded: boolean; password_hash: string }>(
+    "select email = $1 as seeded, password_hash from staff_users",
+    [SEED_STAFF_EMAIL],
+  );
+  for (const { seeded, password_hash } of staff.rows) {
+    if (seeded || (await bcrypt.compare(SEED_STAFF_PASSWORD, password_hash))) {
+      kinds.push("staff account");
+      break;
+    }
+  }
+
+  const rigKeys = await client.query(
+    "select 1 from rigs where agent_token_hash = any($1) limit 1",
+    [SEED_RIG_KEYS.map((key) => createHash("sha256").update(key).digest("hex"))],
+  );
+  if (rigKeys.rows.length) kinds.push("rig key");
+
+  const codes = await client.query(
+    "select 1 from rig_qr_tokens where active and token ~ $1 limit 1",
+    [SEED_CHECK_IN_CODE],
+  );
+  if (codes.rows.length) kinds.push("check-in code");
+
+  return kinds;
+}
+
 async function main() {
   const skipFlag = process.env.SKIP_MIGRATION_CHECK;
   if (skipRequested(skipFlag)) {
     console.warn(
-      "! migration check skipped by SKIP_MIGRATION_CHECK - this build may need a schema the database does not have",
+      "! migration check skipped by SKIP_MIGRATION_CHECK - this build may need a schema the database does not have, and db/seed.sql values were not looked for",
     );
     return;
   }
@@ -133,14 +183,20 @@ async function main() {
 
   let files: string[];
   let applied: Set<string>;
+  let pending: string[];
+  let seedKinds: string[] = [];
   try {
     files = migrationFiles(MIGRATIONS_DIR);
     applied = await appliedMigrations(client);
+    pending = pendingMigrations(files, applied);
+    // Only once the schema is current: before that the tables may not exist.
+    if (!pending.length && isProductionBuild(process.env)) {
+      seedKinds = await seedValueKinds(client);
+    }
   } finally {
     await client.end();
   }
 
-  const pending = pendingMigrations(files, applied);
   const unknown = unknownApplied(files, applied);
 
   if (unknown.length) {
@@ -162,6 +218,15 @@ async function main() {
         `  Override with SKIP_MIGRATION_CHECK=1 only if you know why.`,
     );
     return;
+  }
+
+  if (seedKinds.length) {
+    fail(
+      `${target} still holds values from db/seed.sql, which are for local development only.\n` +
+        `  Replace each of these, then deploy again:\n` +
+        seedKinds.map((kind) => `      ${kind}`).join("\n") +
+        `\n\n  How: docs/deploy.md, "Before real customers".`,
+    );
   }
 
   console.log(

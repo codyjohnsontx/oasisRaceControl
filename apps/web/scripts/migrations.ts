@@ -99,6 +99,11 @@ export function describeTarget(url: string): string {
   }
 }
 
+/** Whether this build's output is what the venue sees. */
+export function isProductionBuild(env: Record<string, string | undefined>): boolean {
+  return env.VERCEL_ENV === "production";
+}
+
 /** What a state the gate cannot verify costs: the build, a warning, or nothing. */
 export type GateMode = "fail" | "warn" | "skip";
 
@@ -124,7 +129,7 @@ export type GateMode = "fail" | "warn" | "skip";
  * and tells the developer to run db:migrate.
  */
 export function gateMode(env: Record<string, string | undefined>): GateMode {
-  if (env.VERCEL_ENV === "production") return "fail";
+  if (isProductionBuild(env)) return "fail";
   if (env.VERCEL) return "warn";
   return env.DATABASE_URL ? "fail" : "skip";
 }
