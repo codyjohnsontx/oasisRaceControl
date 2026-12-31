@@ -177,8 +177,8 @@ export function LeagueRound({
 
   return (
     <main className="flex-1 w-full max-w-2xl mx-auto flex flex-col gap-5 px-4 pt-5 pb-16">
-      {/* pr clears the app-wide fixed "Screens" button in the top right. */}
-      <header className="flex flex-col gap-3 pr-[7.5rem]">
+      {/* Clears the app-wide fixed "Screens" button in the top right. */}
+      <header className="flex flex-col gap-3 beside-screens-button">
         <div className="flex items-center gap-3">
           <Link
             href="/league"

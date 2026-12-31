@@ -197,8 +197,8 @@ export function LeagueStandings({
 
   return (
     <main className="flex-1 w-full flex flex-col gap-[clamp(0.75rem,1.05vw,1.4rem)] px-[clamp(1rem,2.5vw,3.5rem)] pt-[clamp(1.25rem,2vw,2.5rem)] pb-[clamp(2rem,1.5vw,2rem)]">
-      {/* pr clears the app-wide fixed "Screens" button in the top right. */}
-      <header className="flex items-start justify-between gap-6 pr-[7.5rem]">
+      {/* Clears the app-wide fixed "Screens" button in the top right. */}
+      <header className="flex items-start justify-between gap-6 beside-screens-button">
         <div className="min-w-0">
           <p className="font-display text-accent text-glow-subtle font-bold uppercase tracking-[0.24em] text-[clamp(0.6rem,0.85vw,1.1rem)]">
             {season?.league_name ?? "Oasis League"}

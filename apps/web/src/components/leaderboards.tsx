@@ -73,8 +73,9 @@ export function Leaderboards({ boards, viewerDriverId }: Props) {
 
   return (
     // Below lg the floating Screens button reaches over the header, so the page
-    // starts under it; on a phone the heading also steps down a size to fit.
-    <main className="flex-1 flex flex-col gap-6 p-6 pt-16 lg:pt-6 max-w-3xl w-full mx-auto">
+    // starts under it (`below-screens-button`, globals.css); on a phone the
+    // heading also steps down a size to fit.
+    <main className="flex-1 flex flex-col gap-6 p-6 below-screens-button lg:pt-6 max-w-3xl w-full mx-auto">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="font-display gradient-text text-3xl sm:text-5xl font-black tracking-tight">
           LEADERBOARDS

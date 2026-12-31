@@ -183,7 +183,7 @@ export function StaffRigHealth({
   return (
     // Below xl the floating Screens button reaches over the header's right end,
     // so the page starts under it - as the staff dashboard does.
-    <main className="flex-1 flex flex-col gap-8 p-6 pt-20 xl:pt-6 max-w-5xl w-full mx-auto">
+    <main className="flex-1 flex flex-col gap-8 p-6 below-screens-button [--screens-button-gap:1rem] xl:pt-6 max-w-5xl w-full mx-auto">
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-black">Rig health</h1>
         <div className="flex items-center gap-4">
