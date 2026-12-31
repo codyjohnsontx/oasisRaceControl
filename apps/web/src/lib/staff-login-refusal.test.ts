@@ -43,6 +43,14 @@ describe("staffLoginRefusal", () => {
     expect(staffLoginRefusal(429, "rate_limited")).toBe("Too many attempts — wait a minute");
   });
 
+  it("names the wait when an email has had too many tries, and gives no account away", () => {
+    const message = staffLoginRefusal(429, "locked");
+
+    expect(message).toBe(STAFF_LOGIN_REFUSALS.locked);
+    expect(message).toContain("15 minutes");
+    expect(message.toLowerCase()).not.toContain("account");
+  });
+
   it("tells the person to check the fields when the body was unreadable", () => {
     expect(staffLoginRefusal(400, "invalid_input")).toBe(STAFF_LOGIN_REFUSALS.invalid_input);
   });

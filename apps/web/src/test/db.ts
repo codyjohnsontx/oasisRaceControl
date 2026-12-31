@@ -36,7 +36,7 @@ export async function closeTestDb(): Promise<void> {
 export async function resetDb(): Promise<void> {
   await testDb().query(`
     truncate laps, rig_heartbeats, rig_assignments, sim_sessions, rig_qr_tokens,
-             pin_attempts, audit_log, featured_combos, leagues,
+             pin_attempts, staff_sign_in_attempts, audit_log, featured_combos, leagues,
              monitor_alerts, monitor_state, board_heartbeats, rig_race_status,
              rigs, drivers, staff_users
     restart identity cascade

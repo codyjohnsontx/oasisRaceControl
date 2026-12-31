@@ -27,6 +27,9 @@ export const STAFF_LOGIN_REFUSALS = {
   /** Wrong email and wrong password both land here, deliberately. */
   invalid_credentials: "Email or password didn't match. Check both and try again.",
   server_error: "Something went wrong on the site, not with what you typed. Try again in a moment.",
+  /** Counted per email as typed, so it reads the same whether or not an account
+   * uses it. The wait is the one in staff-sign-in-limit.ts. */
+  locked: "Too many tries for that email. Wait 15 minutes, then try again.",
   /** Pre-existing wording, kept as it was. */
   rate_limited: "Too many attempts — wait a minute",
   invalid_input: "Check the email address and password, then try again.",
@@ -42,6 +45,7 @@ export const STAFF_LOGIN_REFUSALS = {
  * no code to read, and it still must not fall through to a bare failure.
  */
 export function staffLoginRefusal(status: number, error?: unknown): string {
+  if (error === "locked") return STAFF_LOGIN_REFUSALS.locked;
   if (status === 429) return STAFF_LOGIN_REFUSALS.rate_limited;
   if (error === "invalid_email") return STAFF_LOGIN_REFUSALS.invalid_email;
   if (error === "password_too_short") return STAFF_LOGIN_REFUSALS.password_too_short;

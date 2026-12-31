@@ -510,7 +510,9 @@ These are real and are not fixed in this milestone.
   sliding window, so two replicas means roughly twice the effective allowance
   for unauthenticated routes. It was already per-instance on Vercel serverless,
   so this is not a regression - but two pods make it concrete. A shared store
-  (a Postgres counter, or Redis) is the fix, and it is out of scope here.
+  (a Postgres counter, or Redis) is the fix, and it is out of scope here. The
+  per-email staff sign-in limits (`src/lib/staff-sign-in-limit.ts`) are already
+  counted in Postgres, so they hold across pods.
 - **The local Postgres is not the venue's Postgres.** One replica, no backups,
   no tuning, no TLS, a 1 Gi PVC, and a password that lives on your laptop. It
   exists so `kind` is self-contained.

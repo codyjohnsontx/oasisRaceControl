@@ -28,5 +28,5 @@ on conflict (display_name) do nothing;
 
 -- Demo staff login: staff@oasis.test / oasis-staff-demo
 insert into staff_users (email, password_hash, display_name)
-values ('staff@oasis.test', crypt('oasis-staff-demo', gen_salt('bf')), 'Cody')
+values ('staff@oasis.test', crypt('oasis-staff-demo', gen_salt('bf', 12)), 'Cody')
 on conflict (email) do nothing;
