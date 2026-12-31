@@ -24,6 +24,12 @@ describe("driverAuthRefusal", () => {
     expect(driverAuthRefusal("login", "locked")).toMatch(/Too many wrong PINs/);
   });
 
+  it.each(["guest", "login", "register"] as const)("asks for a minute's wait when %s is rate limited", (mode) => {
+    const message = driverAuthRefusal(mode, "rate_limited");
+    expect(message).toMatch(/wait a minute/);
+    expect(message).not.toMatch(/PIN|Something went wrong/);
+  });
+
   it("falls back to a retry for anything else", () => {
     expect(driverAuthRefusal("login", "server_error")).toMatch(/try again/);
   });

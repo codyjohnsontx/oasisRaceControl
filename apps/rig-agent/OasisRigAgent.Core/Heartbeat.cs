@@ -189,7 +189,9 @@ public enum SignInFailureKind
     WrongPinOrName,
     /// <summary>The name is locked after too many wrong PINs.</summary>
     Locked,
-    /// <summary>The backend's per-network limit on sign-ins or check-ins.</summary>
+    /// <summary>The backend's per-network limit on name lookups or sign-ups, or
+    /// a 429 from check-in. The login route's own limit is a 503, so it is
+    /// <see cref="Other"/>.</summary>
     RateLimited,
     /// <summary>The backend could not be reached at all.</summary>
     Unreachable,
