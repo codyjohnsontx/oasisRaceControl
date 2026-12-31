@@ -312,7 +312,7 @@ async function main() {
     );
     await visitor.context.close();
 
-    // A driver in the seat, under each long name.
+    // A driver in the seat, under each name.
     for (const name of [SHORT_NAME, LONG_NAME, LONG_WORD]) {
       const driver = await open();
       await signIn(driver.page, name);
