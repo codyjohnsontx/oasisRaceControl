@@ -197,11 +197,13 @@ least one lap so there is a board to show.
 `npm run screens:check` asks one question of every page that shows the
 floating Screens button, at 360, 390, 768, 1024 and 1440 wide: does the
 button's box cross the box of any link, button, field or heading where the
-page is first seen? It lists each crossing by page, width and element and
-fails if there is one. `/me` is checked with the two longest names the sign-up
-takes, one of them a single 24-letter word, and there End session must also
-stay whole and on screen. It writes to the server's database - it registers
-those two drivers, checks each in on `--rig demo-rig-1` and ends the session -
+page is first seen? A heading counts by its words, not by the box that runs
+on to the right edge after them. It lists each crossing by page, width and
+element and fails if there is one. `/me` is checked with an ordinary name and
+the two longest the sign-up takes, one of them a single 24-letter word, and
+there End session must also stay whole and on screen. It writes to the
+server's database - it registers those three drivers, checks each in on
+`--rig demo-rig-1` and ends the session -
 so run it against a development database with the seed's rig and staff
 sign-in, or pass `--rig`, `--staff-email` and `--staff-password`. The round
 page is checked only if a league round exists. `--shots <folder>` keeps a

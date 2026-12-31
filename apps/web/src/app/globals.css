@@ -148,9 +148,9 @@ body {
 
    beside-screens-button: the header keeps its right end clear instead, at
    every width, for a page whose header runs the full width or is short
-   enough to share the row. The button reaches 8.25rem in from the right
-   edge; the 7.5rem here counts on the 1rem or more of side padding the page
-   itself has. */
+   enough to share the row. The button reaches 8rem in from the right edge
+   (6.75rem wide, 1.25rem in; 0.5rem less on a phone), and the 7.5rem here
+   counts on the 1rem or more of side padding the page itself has. */
 @utility below-screens-button {
   padding-top: calc(4rem + var(--screens-button-gap, 0rem));
 }

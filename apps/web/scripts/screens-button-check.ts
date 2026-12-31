@@ -1,9 +1,16 @@
 /**
  * Proves the floating Screens button sits on top of nothing a person reads or
  * taps: on every page that shows it, at phone, tablet and desktop widths, its
- * box must not cross the box of any link, button, field or heading. The page
- * that started this is `/me`, where the button covered End session on a
+ * box must not cross a link, a button, a field or the words of a heading. The
+ * page that started this is `/me`, where the button covered End session on a
  * phone - a tap in the middle of End session opened the screen index instead.
+ *
+ * A link, button or field is measured by its box, since all of it is the
+ * target. A heading is measured by its words, line by line: a heading is
+ * usually a block as wide as its column, so its box runs on to the right edge
+ * long after the words have stopped, and says nothing about what is covered.
+ * A heading whose box reaches under the button while its words do not is
+ * listed as a note, not a failure.
  *
  * The button is `position: fixed`, so the question is asked where a page is
  * first seen, at the top; scrolled, any page's content passes under it. Room
@@ -12,13 +19,13 @@
  * agree, on the real layout with the real fonts, which no server-side test
  * can see.
  *
- * `/me` is checked with the two longest names the sign-up allows (24
- * characters), one of them a single word that can only fit by breaking: End
- * session must stay whole and on screen, the name shown in full, and the page
- * must not scroll sideways.
+ * `/me` is checked with an ordinary name and with the two longest the sign-up
+ * allows (24 characters), one of them a single word that can only fit by
+ * breaking: End session must stay whole and on screen, the name shown in
+ * full, and the page must not scroll sideways.
  *
  * It WRITES to the server's database, so point it at a development one: it
- * registers two drivers under those long names (signing them in on a re-run)
+ * registers three drivers under those names (signing them in on a re-run)
  * and checks each in on a rig, then ends the session. It never takes a rig
  * over: a rig someone else is on fails the run instead. The staff pages need a
  * staff sign-in, and the round page needs a league round to exist; without a
@@ -40,7 +47,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { chromium, type BrowserContext, type Page } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -63,6 +70,8 @@ const boxesFile = arg("boxes", "");
 /** Both are 24 characters, the most `displayNameSchema` takes. */
 const LONG_NAME = "Bartholomew Featherstone";
 const LONG_WORD = "Wolfeschlegelsteinhausen";
+/** And an ordinary one: with it End session sits right under the button. */
+const SHORT_NAME = "Jo Park";
 /** The script's own drivers; a re-run signs back in with it. */
 const PIN = "4826";
 
@@ -71,7 +80,16 @@ const CHECKED =
   'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], h1, h2, h3, h4, h5, h6';
 
 type Box = { x: number; y: number; width: number; height: number };
-type Element = { name: string; box: Box; crosses: boolean; tapOpensMenu: boolean; clipped: boolean };
+type Element = {
+  name: string;
+  box: Box;
+  /** Something a person reads or taps is under the button. */
+  crosses: boolean;
+  /** The element's own box is, whether or not its words are. */
+  boxCrosses: boolean;
+  tapOpensMenu: boolean;
+  clipped: boolean;
+};
 type Measured = { button: Box | null; main: Box | null; pageWidth: number; elements: Element[] };
 type Visit = {
   label: string;
@@ -79,7 +97,7 @@ type Visit = {
   /** The checked-in `/me`: End session and this name have rules of their own. */
   seated?: string;
 };
-type Result = Visit & { viewport: string; measured: Measured; problems: string[] };
+type Result = Visit & { viewport: string; measured: Measured; problems: string[]; notes: string[] };
 
 /**
  * Everything is measured in one pass inside the page. One anonymous function
@@ -102,23 +120,32 @@ function measure(page: Page): Promise<Measured> {
       // A 1px box is a screen-reader-only label, not something on screen.
       if (r.width <= 1 || r.height <= 1) continue;
 
-      let crosses = false;
-      let tapOpensMenu = false;
-      if (b && trigger) {
-        const across = Math.min(r.right, b.right) - Math.max(r.left, b.left);
-        const down = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top);
-        // Half a pixel of tolerance: two boxes that only touch do not cross.
-        crosses = across > 0.5 && down > 0.5;
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        tapOpensMenu = hit !== null && trigger.contains(hit);
-      }
-
       // Cut-off text is wider than its own box, with or without an ellipsis.
       const range = document.createRange();
       range.selectNodeContents(el);
       const clipped = range.getBoundingClientRect().width > r.width + 1;
 
-      const text = (el.getAttribute("aria-label") ?? el.innerText ?? "").replace(/\s+/g, " ").trim();
+      let crosses = false;
+      let boxCrosses = false;
+      let tapOpensMenu = false;
+      if (b && trigger) {
+        // A heading is its words, one box per line; anything else is its box.
+        const parts = /^H[1-6]$/.test(el.tagName) ? [...range.getClientRects()] : [r];
+        for (const part of [r, ...parts]) {
+          const across = Math.min(part.right, b.right) - Math.max(part.left, b.left);
+          const down = Math.min(part.bottom, b.bottom) - Math.max(part.top, b.top);
+          // Half a pixel of tolerance: two boxes that only touch do not cross.
+          if (across <= 0.5 || down <= 0.5) continue;
+          if (part === r) boxCrosses = true;
+          if (parts.includes(part)) crosses = true;
+        }
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        tapOpensMenu = hit !== null && trigger.contains(hit);
+      }
+
+      // textContent, not innerText: the name is the words as written, before
+      // any `uppercase` the stylesheet puts on them.
+      const text = (el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim();
       const label = text || el.getAttribute("placeholder") || el.getAttribute("name") || el.id;
       elements.push({
         name: `${el.tagName.toLowerCase()} "${label.slice(0, 40)}"`,
@@ -129,6 +156,7 @@ function measure(page: Page): Promise<Measured> {
           height: Math.round(r.height * 100) / 100,
         },
         crosses,
+        boxCrosses,
         tapOpensMenu,
         clipped,
       });
@@ -186,38 +214,65 @@ async function check(page: Page, visits: Visit[], results: Result[]) {
       const measured = await measure(page);
       const problems = judge(visit, viewport.width, measured);
       const size = `${viewport.width}x${viewport.height}`;
-      results.push({ ...visit, viewport: size, measured, problems });
+      const notes = measured.elements
+        .filter((el) => el.boxCrosses && !el.crosses)
+        .map((el) => `${el.name}: its box reaches under the Screens button, its words do not`);
+      results.push({ ...visit, viewport: size, measured, problems, notes });
       if (shots) {
         await page.screenshot({ path: join(shots, `${slug(visit.label)}-${viewport.width}.png`), fullPage: true });
       }
       console.log(`${problems.length === 0 ? "ok  " : "FAIL"} ${size.padEnd(9)} ${visit.label}`);
       for (const problem of problems) console.log(`       ${problem}`);
+      for (const note of notes) console.log(`       note: ${note}`);
     }
   }
 }
 
-async function post(context: BrowserContext, path: string, data?: unknown) {
-  return context.request.post(origin + path, { data, headers: { origin } });
+/**
+ * A POST from the page itself, as the app's own forms send it. The session
+ * cookie is `Secure` in a production build, and it is the browser that knows
+ * a loopback address may still have it; a request made outside the page is
+ * not signed in.
+ */
+async function post(page: Page, path: string, data: unknown = {}) {
+  if (!page.url().startsWith(origin)) await page.goto(`${origin}/staff/login`, { waitUntil: "load" });
+  return page.evaluate(
+    async (request) => {
+      const res = await fetch(request.path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(request.data),
+      });
+      const text = await res.text();
+      let body: { status?: string; error?: string } = {};
+      try {
+        body = JSON.parse(text);
+      } catch {
+        // Not JSON: the status says enough.
+      }
+      return { ok: res.ok, status: res.status, body };
+    },
+    { path, data },
+  );
 }
 
-async function signIn(context: BrowserContext, displayName: string) {
-  let res = await post(context, "/api/auth/register", { displayName, pin: PIN });
-  if (res.status() === 409) res = await post(context, "/api/auth/login", { displayName, pin: PIN });
-  if (!res.ok()) {
-    throw new Error(`could not sign in as "${displayName}": HTTP ${res.status()} ${await res.text()}`);
+async function signIn(page: Page, displayName: string) {
+  let res = await post(page, "/api/auth/register", { displayName, pin: PIN });
+  if (res.status === 409) res = await post(page, "/api/auth/login", { displayName, pin: PIN });
+  if (!res.ok) {
+    throw new Error(`could not sign in as "${displayName}": HTTP ${res.status} ${res.body.error ?? ""}`);
   }
   // Left on a rig by a run that was stopped half way.
-  await post(context, "/api/session/end");
+  await post(page, "/api/session/end");
 }
 
-async function checkIn(context: BrowserContext) {
-  const res = await post(context, "/api/checkin", { qrToken: rig });
-  const data = (await res.json().catch(() => ({}))) as { status?: string; error?: string };
-  if (res.ok() && data.status === "checked_in") return;
-  if (data.status === "needs_confirmation") {
+async function checkIn(page: Page) {
+  const res = await post(page, "/api/checkin", { qrToken: rig });
+  if (res.ok && res.body.status === "checked_in") return;
+  if (res.body.status === "needs_confirmation") {
     throw new Error(`rig "${rig}" is in use; free it or name another with --rig`);
   }
-  throw new Error(`could not check in on "${rig}": HTTP ${res.status()} ${data.error ?? data.status ?? ""}`);
+  throw new Error(`could not check in on "${rig}": HTTP ${res.status} ${res.body.error ?? res.body.status ?? ""}`);
 }
 
 async function main() {
@@ -262,10 +317,10 @@ async function main() {
     await visitor.context.close();
 
     // A driver in the seat, under each long name.
-    for (const name of [LONG_NAME, LONG_WORD]) {
+    for (const name of [SHORT_NAME, LONG_NAME, LONG_WORD]) {
       const driver = await open();
-      await signIn(driver.context, name);
-      await checkIn(driver.context);
+      await signIn(driver.page, name);
+      await checkIn(driver.page);
       try {
         await check(
           driver.page,
@@ -276,7 +331,7 @@ async function main() {
           results,
         );
       } finally {
-        await post(driver.context, "/api/session/end");
+        await post(driver.page, "/api/session/end");
       }
       await check(driver.page, [{ label: `/me (not on a rig, "${name}")`, path: "/me" }], results);
       await driver.context.close();
@@ -284,9 +339,9 @@ async function main() {
 
     // Staff.
     const staff = await open();
-    const signedIn = await post(staff.context, "/api/staff/login", { email: staffEmail, password: staffPassword });
-    if (!signedIn.ok()) {
-      throw new Error(`staff sign-in failed (HTTP ${signedIn.status()}); pass --staff-email and --staff-password`);
+    const signedIn = await post(staff.page, "/api/staff/login", { email: staffEmail, password: staffPassword });
+    if (!signedIn.ok) {
+      throw new Error(`staff sign-in failed (HTTP ${signedIn.status}); pass --staff-email and --staff-password`);
     }
     await check(
       staff.page,
@@ -305,7 +360,7 @@ async function main() {
   for (const line of notChecked) console.log(`not checked: ${line}`);
   const failed = results.filter((result) => result.problems.length > 0);
   if (failed.length > 0) {
-    throw new Error(`${failed.length} of ${results.length} page views have something under the Screens button`);
+    throw new Error(`${failed.length} of ${results.length} page views failed`);
   }
   console.log(`ok - nothing under the Screens button in ${results.length} page views`);
 }
