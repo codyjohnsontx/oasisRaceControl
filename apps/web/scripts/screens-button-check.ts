@@ -317,6 +317,7 @@ async function main() {
       const driver = await open();
       await signIn(driver.page, name);
       await checkIn(driver.page);
+      let ended: Awaited<ReturnType<typeof post>> | undefined;
       try {
         await check(
           driver.page,
@@ -327,7 +328,13 @@ async function main() {
           results,
         );
       } finally {
-        await post(driver.page, "/api/session/end");
+        ended = await post(driver.page, "/api/session/end");
+      }
+      // After the finally, so a failure in the checks above is the one
+      // reported. A session left open would only show up in the next run, as
+      // a rig that is in use. A 200 that ended nothing is still an answer.
+      if (!ended.ok) {
+        throw new Error(`could not end the session for "${name}": HTTP ${ended.status} ${ended.body.error ?? ""}`);
       }
       await check(driver.page, [{ label: `/me (not on a rig, "${name}")`, path: "/me" }], results);
       await driver.context.close();
