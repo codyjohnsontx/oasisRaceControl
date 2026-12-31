@@ -49,11 +49,10 @@ export async function POST(request: Request) {
     }
 
     await clearPinFailures(driver.id);
-    await setDriverSession({
-      driverId: driver.id,
-      displayName: driver.display_name,
-      isGuest: false,
-    });
+    await setDriverSession(
+      { driverId: driver.id, displayName: driver.display_name, isGuest: false },
+      driver.pin_hash,
+    );
     return Response.json({ driverId: driver.id, displayName: driver.display_name });
   } catch (error) {
     console.error("[auth/login] failed", (error as Error).message);

@@ -29,11 +29,10 @@ export async function POST(request: Request) {
     );
     if (!driver) return Response.json({ error: "server_error" }, { status: 500 });
 
-    await setDriverSession({
-      driverId: driver.id,
-      displayName: driver.display_name,
-      isGuest: true,
-    });
+    await setDriverSession(
+      { driverId: driver.id, displayName: driver.display_name, isGuest: true },
+      null,
+    );
     return Response.json({ driverId: driver.id, displayName: driver.display_name });
   } catch (error) {
     if (isUniqueViolation(error)) {

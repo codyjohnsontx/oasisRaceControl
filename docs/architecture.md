@@ -145,6 +145,9 @@ flowchart TB
   `apps/web/src/lib/unattributed-cause.ts`).
 - **Auth is split by actor.** Rig agents use static bearer tokens; drivers and
   staff use separate signed-cookie sessions. No actor can act outside its scope.
+  A driver's session lasts only as long as the PIN it was issued under, so a
+  staff PIN reset signs them out on every phone; a ride in progress goes on
+  (`apps/web/src/lib/driver-session.ts`).
 - **Staff work for one venue.** `staff_users.venue_id` is the venue an account
   may see and change; `is_network_admin` lifts that to every venue's rigs,
   laps, racers and rig monitor. The league panel, opening a round and rolling a

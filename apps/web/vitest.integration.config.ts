@@ -25,8 +25,8 @@ export default defineConfig({
     fileParallelism: false,
     env: {
       DATABASE_URL: testUrl ?? "",
-      // Routes that read a driver session need this present; the session module
-      // itself is mocked, but importing it must not throw on a missing secret.
+      // Signs the session cookies of the suites that use real ones; those that
+      // mock the session module still need it present.
       SESSION_SECRET: "integration-test-secret-not-used-for-real-sessions",
     },
   },

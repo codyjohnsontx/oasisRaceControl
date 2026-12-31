@@ -2,10 +2,10 @@ import { queryOne } from "@/lib/db";
 import { getDriverSession } from "@/lib/driver-session";
 
 export async function POST() {
-  const session = await getDriverSession();
-  if (!session) return Response.json({ error: "not_signed_in" }, { status: 401 });
-
   try {
+    const session = await getDriverSession();
+    if (!session) return Response.json({ error: "not_signed_in" }, { status: 401 });
+
     const ended = await queryOne<{ id: string }>(
       `update rig_assignments
        set ended_at = now(), end_reason = 'driver_ended'

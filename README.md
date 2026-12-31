@@ -117,7 +117,8 @@ on the same rigs, swept at close, frozen by a staff correction) and the points i
 upgrade path of a migration onto a database that already holds laps or staff
 accounts, every staff route and page tried by staff of another venue, and the
 staff PIN reset judged through the driver sign-in it repairs (new PIN in, old
-PIN out, lockout gone, laps kept, audit row written) - are covered by a
+PIN and old sign-ins out, lockout gone, laps and a ride in progress kept,
+audit row written) - are covered by a
 separate suite that needs a real database:
 
 ```bash
