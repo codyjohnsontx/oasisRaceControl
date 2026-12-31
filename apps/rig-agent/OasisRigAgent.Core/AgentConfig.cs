@@ -3,9 +3,11 @@ using System.Text.Json;
 namespace OasisRigAgent.Core;
 
 /// <summary>
-/// Per-rig configuration. In production this is written once at enrollment and
-/// the token is DPAPI-protected on disk; for the skeleton it is a plain JSON
-/// file next to the executable (agent.config.json) with env-var overrides.
+/// Per-rig configuration: a plain JSON file next to the executable
+/// (agent.config.json), written by hand when the rig is set up, with env-var
+/// overrides. The token in it is stored as plain text; "Protect the rig's
+/// token" in apps/rig-agent/README.md covers who should be able to open the
+/// folder and how to change the token.
 /// </summary>
 public sealed record AgentConfig
 {

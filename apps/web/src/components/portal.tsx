@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatLapTime } from "@/lib/time";
 import type { PortalLap } from "@/lib/laps";
+import { describeInvalidReason } from "@/lib/invalid-reason";
 import { submitGuestClaim } from "@/lib/driver-auth-submit";
 
 export type { PortalLap };
@@ -220,27 +221,26 @@ export function Portal({ displayName, isGuest, activeRigNumber, initialLaps }: P
             {filtered.map((lap) => (
               <div
                 key={lap.id}
-                className={`flex items-center gap-3 border-b border-edge px-1 py-2 ${
-                  lap.is_valid ? "" : "opacity-50"
-                }`}
+                className="flex items-center gap-3 border-b border-edge px-1 py-2"
               >
-                <span className="laptime text-lg font-bold w-24">
+                <span
+                  className={`laptime text-lg font-bold w-24 ${lap.is_valid ? "" : "opacity-50"}`}
+                >
                   {formatLapTime(lap.lap_time_ms)}
                 </span>
-                <span className="text-muted text-xs flex-1 truncate">
-                  {lap.track_name}
-                  {lap.track_config ? ` (${lap.track_config})` : ""} · {lap.car_name}
-                </span>
-                {lap.is_valid ? (
-                  <span className="text-valid text-xs font-bold">✓</span>
-                ) : (
-                  <span
-                    className="text-invalid text-xs font-bold uppercase"
-                    title={lap.invalid_reason ?? ""}
-                  >
-                    invalid
-                  </span>
-                )}
+                {/* The reason stays at full strength: only the lap is faded. */}
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className={`text-muted truncate ${lap.is_valid ? "" : "opacity-50"}`}>
+                    {lap.track_name}
+                    {lap.track_config ? ` (${lap.track_config})` : ""} · {lap.car_name}
+                  </p>
+                  {!lap.is_valid && (
+                    <p className="text-invalid">
+                      {describeInvalidReason(lap.invalid_reason).sentence}
+                    </p>
+                  )}
+                </div>
+                {lap.is_valid && <span className="text-valid text-xs font-bold">✓</span>}
               </div>
             ))}
           </div>

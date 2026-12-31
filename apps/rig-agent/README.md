@@ -44,20 +44,12 @@ Built and verified end-to-end against the live backend:
   accounts for it, while the press that named no stint has nothing to show
   there. Either way a stint the backend still holds open on that rig has to be
   cleared from the staff dashboard
-- ✅ A lap the backend **refuses** is quarantined, not retried forever. The
-  body is validated whole, so one lap it will not accept 400s the entire batch;
-  the agent reads the zod issue paths, which name events by their position in
-  the batch, parks exactly those rows in the outbox with the reason the backend
-  gave, logs each once, and flushes the rest of the queue. The lap is kept and
-  never sent again - the outbox holds the only copy of it there has ever been -
-  and it is counted apart from the queued laps on the status line, because it is
-  waiting for a person rather than for the link to come back. Before this any
-  non-2xx threw, which the agent could not tell from the venue's network being
-  down, so it marked the rig offline and re-sent the identical oldest-first
-  batch every five seconds: one bad lap held every lap queued behind it for the
-  rest of the night. Only a refusal that NAMES events quarantines anything; a
-  401 from a rotated rig token, a 429, or a proxy's error page names no lap, so
-  those still count as unreachable and everything is retried
+- ✅ A lap the backend **refuses** is quarantined, not retried forever: the rig
+  keeps it for a person to look at, counts it apart from the queued laps on the
+  status line, and still sends the laps behind it. The full rule is in the root
+  [AGENTS.md](../../AGENTS.md#lap-attribution) ("Lap attribution"); to send a
+  parked lap again, see
+  [Un-parking a quarantined lap](#un-parking-a-quarantined-lap)
 - ✅ **Lap detection from iRacing** (`"telemetry": "iracing"`) - reads the
   sim's shared memory on the rig PC and posts each completed lap with the
   track, layout and car exactly as iRacing names them. See
@@ -444,9 +436,8 @@ executable, or use env vars (which override the file):
 | `simulateTelemetry` | `OASIS_SIMULATE=1` | older spelling of `telemetry: "simulated"`; ignored when `telemetry` is set |
 | `raceStatus` | `OASIS_RACE_STATUS` | `false` (or `0`) turns the [live race position](#live-race-position) off: none of its channels are read and nothing is posted to the race route. On when absent |
 
-Two rigs against the hosted app, tokens rotated on the backend first
-(`openssl rand -hex 32` each; store `encode(digest('<token>','sha256'),'hex')`
-in `rigs.agent_token_hash`):
+Two rigs against the hosted app, each with its own token
+([how to set one](#change-a-rigs-token)):
 
 ```json
 { "backendBaseUrl": "https://oasis-race-control.vercel.app", "rigToken": "<RIG 1 TOKEN>", "rigNumber": 1, "rigQrToken": "demo-rig-1", "telemetry": "iracing" }
@@ -459,6 +450,56 @@ in `rigs.agent_token_hash`):
 `rigQrToken` is the slug in the rig's `/r/<token>` check-in URL
 (`rig_qr_tokens.token`); the seed's are `demo-rig-1` and `demo-rig-2`. If new
 slugs were inserted for the event, use those.
+
+### Protect the rig's token
+
+`agent.config.json` is plain text, and `rigToken` is what the backend knows the
+rig by, so set up each rig PC with these in place:
+
+- **Limit who can open the folder.** Keep the agent in a folder of its own, not
+  on the desktop or in a shared folder. In the folder's Properties > Security,
+  leave access only to administrators, SYSTEM and the Windows account that runs
+  iRacing and the agent. That account needs Modify, not just Read: the agent
+  keeps its lap queue (`outbox.db`) in the same folder.
+- **Keep the desktop closed to customers where practical.** The agent runs as
+  the account that is signed in, so that account can always open the folder.
+  Have staff start iRacing and the agent, and leave customers with the sim and
+  the sign-in window.
+- **Give every rig its own token**, and keep no copies of the file in shared
+  drives, chats or screenshots.
+
+### Change a rig's token
+
+Do this when a rig PC is replaced or leaves the venue, when a copy of its file
+may have gone elsewhere, and after an off-site event. The backend stores only
+the token's SHA-256, one per rig, so the old token stops working the moment the
+new one is saved. Do one rig at a time, with nobody driving on it:
+
+1. On the rig, log the driver out and close the agent, so its sign-out goes out
+   with the old token. Leave `outbox.db` where it is: laps still queued in it
+   carry no token and are sent with the new one.
+2. On your own computer, make a token and its hash:
+
+   ```bash
+   token=$(openssl rand -hex 32)
+   echo "token: $token"
+   printf %s "$token" | openssl dgst -sha256 -r   # the 64 characters before the space
+   ```
+
+3. In the database, save the hash, never the token itself, for that rig number.
+   It should report one row updated:
+
+   ```sql
+   update rigs set agent_token_hash = '<hash>' where rig_number = 1;
+   ```
+
+4. In that rig's `agent.config.json`, replace `rigToken` with the new token and
+   save. If `OASIS_RIG_TOKEN` is set on the PC, change it there instead, because
+   it overrides the file.
+5. Start the agent, which reads the file only at start-up. `/staff/rigs` should
+   show the rig `online` within a minute. If the agent stays offline, the
+   token in the file and the saved hash do not match; its laps stay queued until
+   they do.
 
 ## Walk-up mode: the rig is the check-in
 
@@ -682,7 +723,8 @@ driver's.
   driver is signed up and goes back to the name, which is theirs now.
   Names are unique across everyone the app has ever stored, not only this
   event's drivers.
-- Five wrong PINs lock that name for 15 minutes; the console says until when.
+- Five wrong PINs lock that name for 15 minutes; the console says until when,
+  and to ask staff to reset the PIN, which clears the lock.
 - The PIN is exactly 4 digits; anything else asks for it again and never
   reaches the backend.
 - The backend allows about ten sign-ups a minute per network address, and the
