@@ -1,7 +1,7 @@
 /**
- * Proves the floating Screens button sits on top of nothing a person reads or
- * taps: on every page that shows it, at phone, tablet and desktop widths, its
- * box must not cross a link, a button, a field or the words of a heading. The
+ * Proves the floating Screens button covers no link, button, field or heading:
+ * on every page that shows it, at phone, tablet and desktop widths, its box
+ * must not cross one of those. Other text on a page is not measured. The
  * page that started this is `/me`, where the button covered End session on a
  * phone - a tap in the middle of End session opened the screen index instead.
  *
@@ -41,11 +41,10 @@
  *     [--rig demo-rig-1]
  *     [--staff-email staff@oasis.test] [--staff-password oasis-staff-demo]
  *     [--shots <folder>]   full-page screenshot of every page at every width
- *     [--boxes <file>]     every measured box as JSON, to compare two builds
  *
  * Exits non-zero if any page fails, after checking all of them.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 
@@ -65,7 +64,6 @@ const rig = arg("rig", "demo-rig-1");
 const staffEmail = arg("staff-email", "staff@oasis.test");
 const staffPassword = arg("staff-password", "oasis-staff-demo");
 const shots = arg("shots", "");
-const boxesFile = arg("boxes", "");
 
 /** Both are 24 characters, the most `displayNameSchema` takes. */
 const LONG_NAME = "Bartholomew Featherstone";
@@ -83,21 +81,21 @@ type Box = { x: number; y: number; width: number; height: number };
 type Element = {
   name: string;
   box: Box;
-  /** Something a person reads or taps is under the button. */
+  /** Its box, or for a heading its words, is under the button. */
   crosses: boolean;
   /** The element's own box is, whether or not its words are. */
   boxCrosses: boolean;
   tapOpensMenu: boolean;
   clipped: boolean;
 };
-type Measured = { button: Box | null; main: Box | null; pageWidth: number; elements: Element[] };
+type Measured = { button: Box | null; pageWidth: number; elements: Element[] };
 type Visit = {
   label: string;
   path: string;
   /** The checked-in `/me`: End session and this name have rules of their own. */
   seated?: string;
 };
-type Result = Visit & { viewport: string; measured: Measured; problems: string[]; notes: string[] };
+type Result = { problems: string[] };
 
 /**
  * Everything is measured in one pass inside the page. One anonymous function
@@ -111,7 +109,6 @@ function measure(page: Page): Promise<Measured> {
     );
     const shown = trigger !== null && trigger.checkVisibility({ checkVisibilityCSS: true });
     const b = shown ? trigger.getBoundingClientRect() : null;
-    const main = document.querySelector("main")?.getBoundingClientRect() ?? null;
     const elements = [];
     for (const el of document.querySelectorAll<HTMLElement>(checked)) {
       if (el.closest("[data-screen-menu]")) continue;
@@ -163,7 +160,6 @@ function measure(page: Page): Promise<Measured> {
     }
     return {
       button: b ? { x: b.left, y: b.top, width: b.width, height: b.height } : null,
-      main: main ? { x: main.left, y: main.top, width: main.width, height: main.height } : null,
       pageWidth: document.documentElement.scrollWidth,
       elements,
     };
@@ -217,7 +213,7 @@ async function check(page: Page, visits: Visit[], results: Result[]) {
       const notes = measured.elements
         .filter((el) => el.boxCrosses && !el.crosses)
         .map((el) => `${el.name}: its box reaches under the Screens button, its words do not`);
-      results.push({ ...visit, viewport: size, measured, problems, notes });
+      results.push({ problems });
       if (shots) {
         await page.screenshot({ path: join(shots, `${slug(visit.label)}-${viewport.width}.png`), fullPage: true });
       }
@@ -354,7 +350,6 @@ async function main() {
     await staff.context.close();
   } finally {
     await browser.close();
-    if (boxesFile) writeFileSync(boxesFile, `${JSON.stringify(results, null, 2)}\n`);
   }
 
   for (const line of notChecked) console.log(`not checked: ${line}`);
@@ -362,7 +357,7 @@ async function main() {
   if (failed.length > 0) {
     throw new Error(`${failed.length} of ${results.length} page views failed`);
   }
-  console.log(`ok - nothing under the Screens button in ${results.length} page views`);
+  console.log(`ok - no link, button, field or heading under the Screens button in ${results.length} page views`);
 }
 
 main().catch((error) => {
