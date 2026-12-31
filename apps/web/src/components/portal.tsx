@@ -96,10 +96,15 @@ export function Portal({ displayName, isGuest, activeRigNumber, initialLaps }: P
   }
 
   return (
-    <main className="flex-1 flex flex-col gap-6 p-5 max-w-2xl w-full mx-auto">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-black">{displayName}</h1>
+    // Below lg the floating Screens button reaches over the header's right end,
+    // which is where End session is, so the page starts under it with 1rem of
+    // air between the two buttons - as the staff pages do.
+    <main className="flex-1 flex flex-col gap-6 p-5 below-screens-button [--screens-button-gap:1rem] lg:pt-5 max-w-2xl w-full mx-auto">
+      <header className="flex items-center justify-between gap-3">
+        {/* The name gives way, not the button: a long one wraps, and one with
+            no space in it breaks, so End session stays whole and on screen. */}
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-black break-words">{displayName}</h1>
           {activeRigNumber !== null ? (
             <p className="text-valid text-sm font-semibold">
               On Rig {activeRigNumber.toString().padStart(2, "0")}
@@ -112,7 +117,7 @@ export function Portal({ displayName, isGuest, activeRigNumber, initialLaps }: P
           <button
             type="button"
             onClick={() => void endSession()}
-            className="bg-surface border border-edge rounded-lg px-4 py-2 text-sm font-bold uppercase tracking-wider"
+            className="shrink-0 bg-surface border border-edge rounded-lg px-4 py-2 text-sm font-bold uppercase tracking-wider"
           >
             End session
           </button>

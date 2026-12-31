@@ -15,6 +15,7 @@
     "tv:scroll-check": "tsx scripts/tv-event-scroll-check.ts",
     "tv:heartbeat-check": "tsx scripts/tv-heartbeat-check.ts",
     "leaderboards:check": "tsx scripts/leaderboards-phone-check.ts",
+    "screens:check": "tsx scripts/screens-button-check.ts",
     "db:check": "tsx scripts/check-migrations.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/migrate.ts --seed"

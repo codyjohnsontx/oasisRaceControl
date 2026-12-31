@@ -131,6 +131,33 @@ body {
   font-size: min(1.4815dvh, 0.8333vw);
 }
 
+/* Room for the floating Screens button (`components/nav-menu.tsx`), which is
+   fixed in the top right corner of every page but the /tv event view and so
+   sits on top of whatever a page puts there. A page whose first row can reach
+   that corner takes one of the two utilities below. They are the only place
+   that knows the button's size: change the button, change these, and
+   `npm run screens:check` measures that the two still agree on every page.
+
+   below-screens-button: the page starts under the button. 4rem is the lowest
+   its bottom edge ever sits - 1.25rem from the top and 2.75rem tall from `sm`
+   up, 0.5rem higher on a phone. A page that wants air between the two sets
+   `--screens-button-gap`, and hands the padding back to its own with an
+   ordinary `lg:pt-*` or `xl:pt-*` from the first breakpoint at which its
+   centred column ends left of the button: `lg` for a column up to 48rem
+   wide, `xl` for one up to 64rem.
+
+   beside-screens-button: the header keeps its right end clear instead, at
+   every width, for a page whose header runs the full width or is short
+   enough to share the row. The button reaches 8rem in from the right edge
+   (6.75rem wide, 1.25rem in; 0.5rem less on a phone), and the 7.5rem here
+   counts on the 1rem or more of side padding the page itself has. */
+@utility below-screens-button {
+  padding-top: calc(4rem + var(--screens-button-gap, 0rem));
+}
+@utility beside-screens-button {
+  padding-right: 7.5rem;
+}
+
 /* /tv event view: no Screens menu. It runs on a touch display the public
    walks up to at an off-site event, and the root layout's screen index would
    hand any visitor every other screen, the staff sign-in included. The page
